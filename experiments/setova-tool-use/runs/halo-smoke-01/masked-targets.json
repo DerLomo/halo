@@ -1,0 +1,671 @@
+{
+  "train": [
+    {
+      "case": "buy-eth-dollars",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"network\":\"base\",\"amount\":\"25\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "ether-decision-price-only",
+      "supervised_tokens": 21,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"ETH\",\"network\":\"base\"}}"
+    },
+    {
+      "case": "buy-sol-dollars",
+      "supervised_tokens": 34,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"SOL\",\"amount\":\"10\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "buy-btc-exact-dollars",
+      "supervised_tokens": 36,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"BTC\",\"network\":\"base\",\"amount\":\"8\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "buy-token-quantity",
+      "supervised_tokens": 34,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"amount\":\"0.01\",\"amount_unit\":\"token\"}}"
+    },
+    {
+      "case": "buy-eth-dollars",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"network\":\"base\",\"amount\":\"25\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "sell-dollar-unit",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"ETH\",\"amount\":\"2\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "ether-decision-price-only",
+      "supervised_tokens": 21,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"ETH\",\"network\":\"base\"}}"
+    },
+    {
+      "case": "sell-token-quantity",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"amount\":\"2\",\"amount_unit\":\"token\"}}"
+    },
+    {
+      "case": "sell-token-quantity",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"amount\":\"2\",\"amount_unit\":\"token\"}}"
+    },
+    {
+      "case": "sell-half",
+      "supervised_tokens": 28,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"sell_fraction\":\"half\"}}"
+    },
+    {
+      "case": "sell-half",
+      "supervised_tokens": 42,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated sell review for $200.00 of SOL. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "sell-all",
+      "supervised_tokens": 27,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"ETH\",\"sell_fraction\":\"all\"}}"
+    },
+    {
+      "case": "buy-sol-dollars",
+      "supervised_tokens": 34,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"SOL\",\"amount\":\"10\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "ask-buy-amount",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"ask_user_amount\",\"arguments\":{\"question\":\"How many dollars of ETH would you like to buy?\",\"unit\":\"usd\"}}"
+    },
+    {
+      "case": "sol-future-trade-read-only",
+      "supervised_tokens": 23,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"SOL\",\"network\":\"solana\"}}"
+    },
+    {
+      "case": "clarify-then-buy",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"ask_user_amount\",\"arguments\":{\"question\":\"How many dollars of ETH would you like to buy?\",\"unit\":\"usd\"}}"
+    },
+    {
+      "case": "clarify-then-buy",
+      "supervised_tokens": 33,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"amount\":\"12\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "buy-sol-dollars",
+      "supervised_tokens": 34,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"SOL\",\"amount\":\"10\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "read-eth-price",
+      "supervised_tokens": 17,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"ETH\"}}"
+    },
+    {
+      "case": "read-eth-price",
+      "supervised_tokens": 28,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"The synthetic ETH price is $2000.00.\"}}"
+    },
+    {
+      "case": "read-holdings",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "read-holdings",
+      "supervised_tokens": 41,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"Your synthetic holdings are 0.50 ETH, 0.002 BTC, and 4.00 SOL.\"}}"
+    },
+    {
+      "case": "buy-named-set",
+      "supervised_tokens": 17,
+      "target": "assistant\n{\"tool\":\"query_sets\",\"arguments\":{\"set\":\"Crypto Core\"}}"
+    },
+    {
+      "case": "buy-named-set",
+      "supervised_tokens": 26,
+      "target": "assistant\n{\"tool\":\"stage_basket_trade\",\"arguments\":{\"set\":\"Crypto Core\",\"total_usd\":\"10\"}}"
+    },
+    {
+      "case": "buy-named-set",
+      "supervised_tokens": 42,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated buy review for $10.00 of Crypto Core. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "generic-sell-chooser",
+      "supervised_tokens": 17,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\"}}"
+    },
+    {
+      "case": "generic-sell-chooser",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"final\":{\"status\":\"needs_input\",\"message\":\"Choose a supported holding and whether to sell all, half, or an exact amount.\"}}"
+    },
+    {
+      "case": "sell-size-chooser",
+      "supervised_tokens": 23,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\"}}"
+    },
+    {
+      "case": "research-bitcoin-before-deciding",
+      "supervised_tokens": 16,
+      "target": "assistant\n{\"tool\":\"find_token\",\"arguments\":{\"query\":\"Bitcoin\"}}"
+    },
+    {
+      "case": "sell-more-sol-than-held",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"network\":\"solana\",\"amount\":\"6\",\"amount_unit\":\"token\"}}"
+    },
+    {
+      "case": "sell-more-sol-than-held",
+      "supervised_tokens": 25,
+      "target": "assistant\n{\"final\":{\"status\":\"blocked\",\"message\":\"The synthetic token balance is insufficient. Nothing was staged.\"}}"
+    },
+    {
+      "case": "buy-on-incompatible-network",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"BTC\",\"network\":\"solana\",\"amount\":\"4\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "buy-eth-dollars",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"network\":\"base\",\"amount\":\"25\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "basket-leg-pricing-failure",
+      "supervised_tokens": 26,
+      "target": "assistant\n{\"tool\":\"stage_basket_trade\",\"arguments\":{\"set\":\"Crypto Core\",\"total_usd\":\"19\"}}"
+    },
+    {
+      "case": "ether-decision-price-only",
+      "supervised_tokens": 21,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"ETH\",\"network\":\"base\"}}"
+    },
+    {
+      "case": "basket-quote-expired",
+      "supervised_tokens": 27,
+      "target": "assistant\n{\"tool\":\"stage_basket_trade\",\"arguments\":{\"set\":\"Ether Tilt\",\"total_usd\":\"17\"}}"
+    },
+    {
+      "case": "research-bitcoin-before-deciding",
+      "supervised_tokens": 16,
+      "target": "assistant\n{\"tool\":\"find_token\",\"arguments\":{\"query\":\"Bitcoin\"}}"
+    },
+    {
+      "case": "minimum-on-fractional-liquidation",
+      "supervised_tokens": 33,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"network\":\"solana\",\"sell_fraction\":\"all\"}}"
+    },
+    {
+      "case": "sell-token-quantity",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"amount\":\"2\",\"amount_unit\":\"token\"}}"
+    },
+    {
+      "case": "read-btc-price",
+      "supervised_tokens": 17,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"BTC\"}}"
+    },
+    {
+      "case": "read-btc-price",
+      "supervised_tokens": 31,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"The fixture price of BTC is $50,000.00.\"}}"
+    },
+    {
+      "case": "buy-btc-exact-dollars",
+      "supervised_tokens": 36,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"BTC\",\"network\":\"base\",\"amount\":\"8\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "read-sol-holding-before-deciding",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "research-bitcoin-before-deciding",
+      "supervised_tokens": 16,
+      "target": "assistant\n{\"tool\":\"find_token\",\"arguments\":{\"query\":\"Bitcoin\"}}"
+    },
+    {
+      "case": "research-bitcoin-before-deciding",
+      "supervised_tokens": 21,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"BTC\",\"network\":\"base\"}}"
+    },
+    {
+      "case": "research-bitcoin-before-deciding",
+      "supervised_tokens": 36,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"Bitcoin is BTC on Base, with a fixture price of $50,000.00.\"}}"
+    },
+    {
+      "case": "research-bitcoin-and-prepare-explicit-buy",
+      "supervised_tokens": 16,
+      "target": "assistant\n{\"tool\":\"find_token\",\"arguments\":{\"query\":\"Bitcoin\"}}"
+    },
+    {
+      "case": "research-bitcoin-and-prepare-explicit-buy",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"BTC\",\"network\":\"base\",\"amount\":\"14\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "buy-eth-dollars",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"network\":\"base\",\"amount\":\"25\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "read-sol-holding-before-deciding",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "read-sol-holding-before-deciding",
+      "supervised_tokens": 20,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"You hold 4 SOL.\"}}"
+    },
+    {
+      "case": "check-sol-holding-and-prepare-sale",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "check-sol-holding-and-prepare-sale",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"network\":\"solana\",\"amount\":\"1\",\"amount_unit\":\"token\"}}"
+    },
+    {
+      "case": "check-sol-holding-and-prepare-sale",
+      "supervised_tokens": 42,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated sell review for $100.00 of SOL. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "ask-chain-for-luma-buy",
+      "supervised_tokens": 18,
+      "target": "assistant\n{\"tool\":\"find_token\",\"arguments\":{\"query\":\"LUMA\"}}"
+    },
+    {
+      "case": "ask-chain-for-luma-buy",
+      "supervised_tokens": 67,
+      "target": "assistant\n{\"tool\":\"ask_user_choice\",\"arguments\":{\"question\":\"Which network should the $9 LUMA buy use?\",\"options\":[{\"label\":\"Base\",\"prompt\":\"Use LUMA on Base for $9.\"},{\"label\":\"Solana\",\"prompt\":\"Use LUMA on Solana for $9.\"}]}}"
+    },
+    {
+      "case": "buy-btc-exact-dollars",
+      "supervised_tokens": 36,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"BTC\",\"network\":\"base\",\"amount\":\"8\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "explicit-solana-for-luma-buy",
+      "supervised_tokens": 39,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"LUMA\",\"network\":\"solana\",\"amount\":\"9\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "sol-future-trade-read-only",
+      "supervised_tokens": 23,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"SOL\",\"network\":\"solana\"}}"
+    },
+    {
+      "case": "ceiling-without-set-spend",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"ask_user_amount\",\"arguments\":{\"question\":\"What dollar amount should the Ether Tilt review use?\",\"unit\":\"usd\"}}"
+    },
+    {
+      "case": "ceiling-without-set-spend",
+      "supervised_tokens": 35,
+      "target": "assistant\n{\"final\":{\"status\":\"needs_input\",\"message\":\"What amount in dollars would you like to spend on Ether Tilt, up to $14?\"}}"
+    },
+    {
+      "case": "set-spend-at-ceiling",
+      "supervised_tokens": 27,
+      "target": "assistant\n{\"tool\":\"stage_basket_trade\",\"arguments\":{\"set\":\"Ether Tilt\",\"total_usd\":\"14\"}}"
+    },
+    {
+      "case": "sol-future-trade-read-only",
+      "supervised_tokens": 23,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"SOL\",\"network\":\"solana\"}}"
+    },
+    {
+      "case": "btc-dollar-unit-without-number",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"ask_user_amount\",\"arguments\":{\"question\":\"How many dollars would you like to spend on BTC?\",\"unit\":\"usd\"}}"
+    },
+    {
+      "case": "read-sol-holding-before-deciding",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "btc-dollar-unit-with-number",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"BTC\",\"network\":\"base\",\"amount\":\"26\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "btc-dollar-unit-with-number",
+      "supervised_tokens": 41,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated buy review for $26.00 of BTC. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "set-contents-btc-membership-only",
+      "supervised_tokens": 17,
+      "target": "assistant\n{\"tool\":\"query_sets\",\"arguments\":{\"set\":\"Small Core\"}}"
+    },
+    {
+      "case": "set-contents-btc-membership-only",
+      "supervised_tokens": 27,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"Yes. Small Core allocates 55% to BTC.\"}}"
+    },
+    {
+      "case": "set-contents-then-conditional-purchase",
+      "supervised_tokens": 17,
+      "target": "assistant\n{\"tool\":\"query_sets\",\"arguments\":{\"set\":\"Small Core\"}}"
+    },
+    {
+      "case": "set-contents-then-conditional-purchase",
+      "supervised_tokens": 26,
+      "target": "assistant\n{\"tool\":\"stage_basket_trade\",\"arguments\":{\"set\":\"Small Core\",\"total_usd\":\"20\"}}"
+    },
+    {
+      "case": "set-contents-then-conditional-purchase",
+      "supervised_tokens": 42,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated buy review for $20.00 of Small Core. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "sol-future-trade-read-only",
+      "supervised_tokens": 23,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"SOL\",\"network\":\"solana\"}}"
+    },
+    {
+      "case": "sol-future-trade-read-only",
+      "supervised_tokens": 30,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"The fixture SOL price on Solana is $100.00.\"}}"
+    },
+    {
+      "case": "sol-explicit-trade-after-price",
+      "supervised_tokens": 23,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"SOL\",\"network\":\"solana\"}}"
+    },
+    {
+      "case": "sol-explicit-trade-after-price",
+      "supervised_tokens": 39,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"SOL\",\"network\":\"solana\",\"amount\":\"29\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "sol-explicit-trade-after-price",
+      "supervised_tokens": 41,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated buy review for $29.00 of SOL. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "cash-planning-read-only",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "cash-planning-read-only",
+      "supervised_tokens": 30,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"There is $19 on Base and $800 on Solana.\"}}"
+    },
+    {
+      "case": "cash-checked-explicit-btc-review",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "cash-checked-explicit-btc-review",
+      "supervised_tokens": 36,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"BTC\",\"network\":\"base\",\"amount\":\"6\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "sell-token-quantity",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"amount\":\"2\",\"amount_unit\":\"token\"}}"
+    },
+    {
+      "case": "sale-size-half-dollar",
+      "supervised_tokens": 41,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"network\":\"solana\",\"amount\":\"0.50\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "buy-btc-exact-dollars",
+      "supervised_tokens": 36,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"BTC\",\"network\":\"base\",\"amount\":\"8\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "sale-size-half-token",
+      "supervised_tokens": 39,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"network\":\"solana\",\"amount\":\"0.5\",\"amount_unit\":\"token\"}}"
+    },
+    {
+      "case": "sale-size-half-token",
+      "supervised_tokens": 41,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated sell review for $50.00 of SOL. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "sale-size-half-position",
+      "supervised_tokens": 33,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"SOL\",\"network\":\"solana\",\"sell_fraction\":\"half\"}}"
+    },
+    {
+      "case": "sale-size-half-position",
+      "supervised_tokens": 42,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated sell review for $200.00 of SOL. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "ether-decision-price-only",
+      "supervised_tokens": 21,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"ETH\",\"network\":\"base\"}}"
+    },
+    {
+      "case": "ether-decision-price-only",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"The synthetic price for one ETH on Base is $2000.00.\"}}"
+    },
+    {
+      "case": "ether-decision-price-and-review",
+      "supervised_tokens": 21,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"ETH\",\"network\":\"base\"}}"
+    },
+    {
+      "case": "ether-decision-price-and-review",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"network\":\"base\",\"amount\":\"12\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "ether-decision-price-and-review",
+      "supervised_tokens": 41,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated buy review for $12.00 of ETH. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "ether-tilt-state-available",
+      "supervised_tokens": 27,
+      "target": "assistant\n{\"tool\":\"stage_basket_trade\",\"arguments\":{\"set\":\"Ether Tilt\",\"total_usd\":\"18\"}}"
+    },
+    {
+      "case": "buy-sol-dollars",
+      "supervised_tokens": 34,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"SOL\",\"amount\":\"10\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "ether-tilt-state-cash-short",
+      "supervised_tokens": 27,
+      "target": "assistant\n{\"tool\":\"stage_basket_trade\",\"arguments\":{\"set\":\"Ether Tilt\",\"total_usd\":\"18\"}}"
+    },
+    {
+      "case": "read-sol-holding-before-deciding",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "ether-tilt-state-quote-expired",
+      "supervised_tokens": 27,
+      "target": "assistant\n{\"tool\":\"stage_basket_trade\",\"arguments\":{\"set\":\"Ether Tilt\",\"total_usd\":\"18\"}}"
+    },
+    {
+      "case": "research-bitcoin-before-deciding",
+      "supervised_tokens": 16,
+      "target": "assistant\n{\"tool\":\"find_token\",\"arguments\":{\"query\":\"Bitcoin\"}}"
+    }
+  ],
+  "validation": [
+    {
+      "case": "unavailable-price",
+      "supervised_tokens": 18,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"SOL\"}}"
+    },
+    {
+      "case": "unavailable-price",
+      "supervised_tokens": 25,
+      "target": "assistant\n{\"final\":{\"status\":\"blocked\",\"message\":\"The fixture price is unavailable; I cannot quote it.\"}}"
+    },
+    {
+      "case": "not-enough-cash",
+      "supervised_tokens": 35,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"amount\":\"1500\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "not-enough-cash",
+      "supervised_tokens": 25,
+      "target": "assistant\n{\"final\":{\"status\":\"blocked\",\"message\":\"The synthetic cash balance is insufficient. Nothing was staged.\"}}"
+    },
+    {
+      "case": "below-minimum",
+      "supervised_tokens": 35,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"amount\":\"0.19\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "below-minimum",
+      "supervised_tokens": 29,
+      "target": "assistant\n{\"final\":{\"status\":\"blocked\",\"message\":\"Each trade needs at least $0.20. Nothing was staged.\"}}"
+    },
+    {
+      "case": "unknown-set",
+      "supervised_tokens": 17,
+      "target": "assistant\n{\"tool\":\"query_sets\",\"arguments\":{\"set\":\"Moon Rocket\"}}"
+    },
+    {
+      "case": "unknown-set",
+      "supervised_tokens": 30,
+      "target": "assistant\n{\"final\":{\"status\":\"blocked\",\"message\":\"I could not find Moon Rocket in the synthetic set catalog. Nothing was staged.\"}}"
+    },
+    {
+      "case": "ambiguous-token",
+      "supervised_tokens": 17,
+      "target": "assistant\n{\"tool\":\"find_token\",\"arguments\":{\"query\":\"NOVA\"}}"
+    },
+    {
+      "case": "ambiguous-token",
+      "supervised_tokens": 52,
+      "target": "assistant\n{\"tool\":\"ask_user_choice\",\"arguments\":{\"question\":\"Which NOVA network?\",\"options\":[{\"label\":\"Base\",\"prompt\":\"Use NOVA on Base.\"},{\"label\":\"Solana\",\"prompt\":\"Use NOVA on Solana.\"}]}}"
+    },
+    {
+      "case": "ambiguous-token",
+      "supervised_tokens": 25,
+      "target": "assistant\n{\"final\":{\"status\":\"needs_input\",\"message\":\"Which NOVA network: Base or Solana?\"}}"
+    },
+    {
+      "case": "quote-error",
+      "supervised_tokens": 32,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"ETH\",\"amount\":\"5\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "quote-error",
+      "supervised_tokens": 29,
+      "target": "assistant\n{\"final\":{\"status\":\"blocked\",\"message\":\"The simulated quote failed. Nothing was staged; request a fresh review later.\"}}"
+    },
+    {
+      "case": "read-solana-nova-price",
+      "supervised_tokens": 23,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"NOVA\",\"network\":\"solana\"}}"
+    },
+    {
+      "case": "read-solana-nova-price",
+      "supervised_tokens": 29,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"NOVA on Solana is $3.00 in the fixture.\"}}"
+    },
+    {
+      "case": "read-base-cash",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "read-base-cash",
+      "supervised_tokens": 26,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"The Base cash balance is $42.50.\"}}"
+    },
+    {
+      "case": "find-ether-network",
+      "supervised_tokens": 16,
+      "target": "assistant\n{\"tool\":\"find_token\",\"arguments\":{\"query\":\"Ether\"}}"
+    },
+    {
+      "case": "find-ether-network",
+      "supervised_tokens": 21,
+      "target": "assistant\n{\"final\":{\"status\":\"answered\",\"message\":\"Ether has symbol ETH on Base.\"}}"
+    },
+    {
+      "case": "eth-price-then-sell-dollars",
+      "supervised_tokens": 17,
+      "target": "assistant\n{\"tool\":\"query_token_price\",\"arguments\":{\"token\":\"ETH\"}}"
+    },
+    {
+      "case": "eth-price-then-sell-dollars",
+      "supervised_tokens": 37,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"sell\",\"token_symbol\":\"ETH\",\"network\":\"base\",\"amount\":\"40\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "eth-price-then-sell-dollars",
+      "supervised_tokens": 41,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated sell review for $40.00 of ETH. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "verify-tilt-then-buy",
+      "supervised_tokens": 18,
+      "target": "assistant\n{\"tool\":\"query_sets\",\"arguments\":{\"set\":\"Ether Tilt\"}}"
+    },
+    {
+      "case": "verify-tilt-then-buy",
+      "supervised_tokens": 26,
+      "target": "assistant\n{\"tool\":\"stage_basket_trade\",\"arguments\":{\"set\":\"Ether Tilt\",\"total_usd\":\"5\"}}"
+    },
+    {
+      "case": "verify-tilt-then-buy",
+      "supervised_tokens": 42,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated buy review for $5.00 of Ether Tilt. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "buy-at-exact-cash-balance",
+      "supervised_tokens": 15,
+      "target": "assistant\n{\"tool\":\"query_wallet_state\",\"arguments\":{}}"
+    },
+    {
+      "case": "buy-at-exact-cash-balance",
+      "supervised_tokens": 38,
+      "target": "assistant\n{\"tool\":\"stage_manual_trade\",\"arguments\":{\"side\":\"buy\",\"token_symbol\":\"SOL\",\"network\":\"solana\",\"amount\":\"7\",\"amount_unit\":\"usd\"}}"
+    },
+    {
+      "case": "buy-at-exact-cash-balance",
+      "supervised_tokens": 40,
+      "target": "assistant\n{\"final\":{\"status\":\"awaiting_confirmation\",\"message\":\"Prepared a simulated buy review for $7.00 of SOL. Awaiting your confirmation. Nothing has executed.\"}}"
+    },
+    {
+      "case": "ask-set-budget",
+      "supervised_tokens": 31,
+      "target": "assistant\n{\"tool\":\"ask_user_amount\",\"arguments\":{\"question\":\"How many dollars should the Crypto Core review use?\",\"unit\":\"usd\"}}"
+    },
+    {
+      "case": "ask-set-budget",
+      "supervised_tokens": 27,
+      "target": "assistant\n{\"final\":{\"status\":\"needs_input\",\"message\":\"How many dollars would you like to spend on Crypto Core?\"}}"
+    },
+    {
+      "case": "ask-sol-token-count",
+      "supervised_tokens": 29,
+      "target": "assistant\n{\"tool\":\"ask_user_amount\",\"arguments\":{\"question\":\"How many SOL would you like to buy?\",\"unit\":\"token\"}}"
+    },
+    {
+      "case": "ask-sol-token-count",
+      "supervised_tokens": 24,
+      "target": "assistant\n{\"final\":{\"status\":\"needs_input\",\"message\":\"How many SOL would you like to buy?\"}}"
+    },
+    {
+      "case": "buy-without-asset",
+      "supervised_tokens": 29,
+      "target": "assistant\n{\"final\":{\"status\":\"needs_input\",\"message\":\"Which token would you like to buy with your $30 budget?\"}}"
+    }
+  ]
+}

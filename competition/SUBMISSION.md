@@ -9,13 +9,13 @@ update this file in the same commit as the manifest, and state no number here th
 - Model: Qwen/Qwen3-4B-Instruct-2507
 - Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
 - Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
+- Best-use tracks: Modal
 - Team lead: @DerLomo
 - Branch of the public fork that holds the final code: <!-- for example work -->
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+We train a small adapter on synthetic portfolio conversations. A simulator grades the actual tool arguments and unsigned previews. The first training and reload check is recorded in the [experiment report](../experiments/setova-tool-use/runs/halo-smoke-01/README.md).
 
 ## Result
 
@@ -36,7 +36,7 @@ count, model, sequence length, batch size, seed, repeats. Then one line per meas
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+The smoke check exposed a missing-budget regression. The independent evaluation and final model selection are pending.
 
 ## Acknowledgment
 

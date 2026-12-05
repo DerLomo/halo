@@ -1,0 +1,10 @@
+{
+  "source": "Modal workspace hourly billing report before credits",
+  "resources": {
+    "Memory": "0.02961342",
+    "H100": "0.49335113",
+    "Network Egress": "0.00065138",
+    "CPU": "0.02305747"
+  },
+  "total_usd": "0.54667340"
+}
