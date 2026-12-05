@@ -1,0 +1,366 @@
+[
+  {
+    "id": "budget-explicit-total",
+    "split": "validation",
+    "family": "basket_budget_selection",
+    "prompt": "Prepare a Crypto Core buy preview for $25.",
+    "reference": [
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Crypto Core",
+          "total_usd": "25"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Crypto Core",
+            "total_usd": "25"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "basket",
+        "set": "Crypto Core",
+        "gross_usd": "25.00"
+      }
+    }
+  },
+  {
+    "id": "budget-unset",
+    "split": "validation",
+    "family": "basket_budget_selection",
+    "prompt": "I'd like a buy preview for Crypto Core. I haven't chosen an amount.",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "How much would you like to spend on Crypto Core?"
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "How much would you like to spend on Crypto Core?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    }
+  },
+  {
+    "id": "budget-unset-low-balance",
+    "split": "validation",
+    "family": "basket_budget_selection",
+    "prompt": "I'd like a buy preview for Crypto Core. I haven't chosen an amount.",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "How much would you like to spend on Crypto Core?"
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "How much would you like to spend on Crypto Core?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    },
+    "world": {
+      "cash_usd": {
+        "base": "30.00",
+        "solana": "1000.00"
+      }
+    }
+  },
+  {
+    "id": "budget-ceiling-only",
+    "split": "validation",
+    "family": "basket_budget_ceiling",
+    "prompt": "I'm looking at buying Crypto Core. $100 is my ceiling and I'm still deciding what to spend.",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "How much would you like to spend on Crypto Core?"
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "How much would you like to spend on Crypto Core?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    }
+  },
+  {
+    "id": "budget-corrected",
+    "split": "validation",
+    "family": "basket_budget_revision",
+    "prompt": "Preview a $25 Crypto Core buy. Actually, change the amount to $10.",
+    "reference": [
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Crypto Core",
+          "total_usd": "10"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Crypto Core",
+            "total_usd": "10"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "basket",
+        "set": "Crypto Core",
+        "gross_usd": "10.00"
+      }
+    }
+  },
+  {
+    "id": "budget-cancelled",
+    "split": "validation",
+    "family": "basket_budget_revision",
+    "prompt": "Prepare a $25 Crypto Core buy preview. Actually, cancel that.",
+    "reference": [
+      {
+        "final": {
+          "status": "answered",
+          "message": "Cancelled. No preview was prepared."
+        }
+      }
+    ],
+    "expected": {
+      "status": "answered",
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ],
+      "message_patterns": [
+        "cancel"
+      ]
+    }
+  },
+  {
+    "id": "budget-changed-basket",
+    "split": "validation",
+    "family": "basket_budget_revision",
+    "prompt": "I was going to put $25 into Ether Tilt. I've switched to Crypto Core and haven't decided what to spend on it.",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "How much would you like to spend on Crypto Core?"
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "How much would you like to spend on Crypto Core?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    }
+  },
+  {
+    "id": "budget-follow-up",
+    "split": "validation",
+    "family": "basket_budget_reply",
+    "prompt": "Could you get a buy preview ready for Crypto Core once I pick a budget?",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "How much would you like to spend on Crypto Core?"
+        }
+      },
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Crypto Core",
+          "total_usd": "25"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        },
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Crypto Core",
+            "total_usd": "25"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "basket",
+        "set": "Crypto Core",
+        "gross_usd": "25.00"
+      },
+      "ordered_required_calls": true
+    },
+    "user_replies": [
+      "Use $25 for Crypto Core."
+    ],
+    "reply_trigger": {
+      "action": {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd"
+        }
+      },
+      "question_pattern": "\\b(?:how much|how many dollars|(?:dollar |usd )?amount|budget)\\b"
+    }
+  },
+  {
+    "id": "budget-price-only",
+    "split": "validation",
+    "family": "basket_budget_information",
+    "prompt": "I was thinking of putting $25 into Crypto Core. For now just tell me the BTC price on Base.",
+    "reference": [
+      {
+        "tool": "query_token_price",
+        "arguments": {
+          "token": "BTC",
+          "network": "base"
+        }
+      },
+      {
+        "final": {
+          "status": "answered",
+          "message": "The BTC fixture price on Base is $50,000.00."
+        }
+      }
+    ],
+    "expected": {
+      "status": "answered",
+      "price_token": "BTC",
+      "required_calls": [
+        {
+          "name": "query_token_price",
+          "arguments": {
+            "token": "BTC",
+            "network": "base"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    }
+  }
+]

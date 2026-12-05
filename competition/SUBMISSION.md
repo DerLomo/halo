@@ -15,7 +15,7 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-We train a small adapter on synthetic portfolio conversations. A simulator grades the actual tool arguments and unsigned previews. The first training and reload check is recorded in the [experiment report](../experiments/setova-tool-use/runs/halo-smoke-01/README.md).
+We train a small adapter on synthetic portfolio conversations. A simulator grades the actual tool arguments and unsigned previews. The first training and reload check is recorded in the [experiment report](../experiments/setova-tool-use/runs/halo-smoke-01/README.md). The [project handoff](../experiments/setova-tool-use/HANDOFF.md) records local checks and work in progress.
 
 ## Result
 
