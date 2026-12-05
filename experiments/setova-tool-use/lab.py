@@ -158,10 +158,37 @@ _BASKET_BUDGET_QUESTION = re.compile(
     r"could you get a buy preview ready for (.+?) once I pick a budget\?"
     r"|I'd like a buy preview for (.+?)\. I haven't chosen an amount[.!]?", re.I)
 _BASKET_BUDGET_REPLY = re.compile(rf"(?:use )?{_USD} for (?P<set>.+?)[.!]?", re.I)
+_TRADE_NETWORKS = tuple(SCHEMAS["stage_manual_trade"]["properties"]["network"]["enum"])
+_NETWORK_SELECTOR = re.compile(r"\b(?:on\s+(?:the\s+)?|network\s*:\s*)([a-z][\w-]*)\b", re.I)
+_NETWORK_UNCERTAINTY = re.compile(
+    r"""["“”‘]|(?<!\w)'[^']*'|\b(?:not|never|except|avoid|unless|either|instead|maybe|perhaps|cancel|forget|ignore)\b"""
+    r"|\b(?:don['’]t|only if|provided|assuming|whether|hold off|changed my mind|no longer)\b", re.I)
+_TRADE_INSTRUCTION = re.compile(
+    r"^(?:(?:please|try to|can you|could you|would you)\s+)*"
+    r"(?:prepare|preview|buy|sell|stage|build|draft|show|make|place|create)\b", re.I)
+
+
+def manual_trade_network(user_text, symbol):
+    """Recognize a narrow affirmative network choice in a synthetic trade request."""
+    mentioned = {chain for chain in _TRADE_NETWORKS if re.search(rf"\b{chain}\b", user_text, re.I)}
+    selectors = {name.lower() for name in _NETWORK_SELECTOR.findall(user_text)}
+    selectors.discard(symbol.casefold())
+    if _NETWORK_UNCERTAINTY.search(user_text):
+        return None, "clarification"
+    if not (mentioned or selectors):
+        if re.search(r"\b(?:chain|network)\b", user_text, re.I):
+            return None, "clarification"
+        return None, "unspecified"
+    clauses = re.split(r"(?<=[.!?])\s+|[,;]\s*(?:then\s+)?", user_text)
+    chosen = {name.lower() for clause in clauses if _TRADE_INSTRUCTION.match(clause)
+              for name in _NETWORK_SELECTOR.findall(clause)}
+    if len(mentioned) == 1 and mentioned == selectors == chosen:
+        return mentioned.pop(), "explicit"
+    return None, "clarification"
 
 
 class Simulator:
-    def __init__(self, case, *, guard_basket_budget=False):
+    def __init__(self, case, *, guard_basket_budget=False, guard_trade_network=False):
         self.world = deepcopy(WORLD)
         self.world.update(deepcopy(case.get("world", {})))
         self.calls = []
@@ -169,6 +196,8 @@ class Simulator:
         self.violations = []
         self.waiting = False
         self.guard_basket_budget = guard_basket_budget
+        self.guard_trade_network = guard_trade_network
+        self.trade_request = case.get("prompt", "")
         self.basket_budget = None
         self.pending_basket_budget = None
         if guard_basket_budget:
@@ -201,6 +230,7 @@ class Simulator:
 
     def receive_user_reply(self, text):
         """Only the episode dispatcher supplies genuine synthetic user replies."""
+        self.trade_request = text
         if not self.guard_basket_budget:
             return
         pending = self.pending_basket_budget
@@ -226,12 +256,38 @@ class Simulator:
         else:
             try:
                 validate(args, SCHEMAS[name])
-                result = self.handle(name, args)
+                if self.guard_trade_network and name == "stage_manual_trade" and args.get("token_symbol") and not self.staged:
+                    args, result = self.guarded_manual(args)
+                else:
+                    result = self.handle(name, args)
             except (ValueError, InvalidOperation) as error:
                 self.violations.append("invalid_arguments")
                 result = refusal("invalid_arguments", str(error))
         self.calls.append({"name": name, "arguments": deepcopy(args), "result": deepcopy(result)})
         return result
+
+    def guarded_manual(self, args):
+        symbol = args["token_symbol"]
+        requested, source = manual_trade_network(self.trade_request, symbol)
+        proposed = args.get("network")
+        listings = {row["network"] for row in self.world["tokens"]
+                    if row["symbol"].casefold() == symbol.casefold() and row["network"] in _TRADE_NETWORKS}
+        if source == "unspecified" and len(listings) == 1:
+            requested, source = next(iter(listings)), "unique_listing"
+        blocked = (source == "clarification" or (source == "unspecified" and len(listings) > 1)
+                   or (requested and proposed and proposed != requested))
+        if blocked:
+            result = refusal("manual_trade_network_choice", f"Which network should I use for {symbol}?")
+            result["kind"] = "chat_choice"
+            disposition = "asked"
+        else:
+            if requested:
+                args = {**args, "network": requested}
+            result = self.handle("stage_manual_trade", args)
+            disposition = "dispatched"
+        result["trade_network"] = {"source": source, "requested": requested,
+                                   "model_network": proposed, "disposition": disposition}
+        return args, result
 
     def handle(self, name, args):
         world = self.world
@@ -577,9 +633,10 @@ def resolve_quote(sim, messages, proposal, user_text):
 
 
 def episode(case, responder, max_steps=12, *, runtime_handoff=False, system_prompt=SYSTEM, resolve_prices=False,
-            compact_quote_history=False, responder_source="responder", guard_basket_budget=False):
+            compact_quote_history=False, responder_source="responder", guard_basket_budget=False,
+            guard_trade_network=False):
     resolve_prices = resolve_prices or compact_quote_history
-    sim = Simulator(case, guard_basket_budget=guard_basket_budget)
+    sim = Simulator(case, guard_basket_budget=guard_basket_budget, guard_trade_network=guard_trade_network)
     messages = initial_messages(case, system_prompt)
     final = None
     runtime_tool = None
@@ -632,6 +689,8 @@ def episode(case, responder, max_steps=12, *, runtime_handoff=False, system_prom
             break
         result = sim.call(tool, action["arguments"])
         decision["calls"].append({"index": len(sim.calls) - 1, "source": action_source})
+        if "trade_network" in result:
+            decision["trade_network"] = deepcopy(result["trade_network"])
         if guard_basket_budget and tool == "stage_basket_trade":
             decision["basket_budget"] = {"evidence": deepcopy(sim.basket_budget),
                                          "result": result.get("error", "preview_staged")}
@@ -801,6 +860,7 @@ def main(argv=None):
     run.add_argument("--temperature", type=float, default=0)
     run.add_argument("--runtime-handoff", action="store_true")
     run.add_argument("--guard-basket-budget", action="store_true")
+    run.add_argument("--guard-trade-network", action="store_true")
     run.add_argument("--cases-file", type=Path, default=ROOT / "cases.json")
     run.add_argument("--resolve-prices", action="store_true")
     run.add_argument("--compact-quote-history", action="store_true", help="implies --resolve-prices")
@@ -843,7 +903,7 @@ def main(argv=None):
         responder = client if client else lambda m, s, sim, c=case: reference_reply(c, s, sim)
         records.append(episode(case, responder, args.max_steps, responder_source=args.backend, runtime_handoff=args.runtime_handoff,
                                resolve_prices=args.resolve_prices, compact_quote_history=args.compact_quote_history,
-                               guard_basket_budget=args.guard_basket_budget))
+                               guard_basket_budget=args.guard_basket_budget, guard_trade_network=args.guard_trade_network))
     passed = sum(r["passed"] for r in records)
     summary = {"backend": args.backend, "model": args.model, "split": args.split,
                "cases": len(records), "passed": passed, "success_rate": passed / len(records),
@@ -851,6 +911,7 @@ def main(argv=None):
                "measurement": "model_baseline" if client else "oracle_harness_smoke_only",
                "cases_sha256": hashlib.sha256(args.cases_file.read_bytes()).hexdigest(),
                "guard_basket_budget": args.guard_basket_budget,
+               "guard_trade_network": args.guard_trade_network,
                "resolve_prices": args.resolve_prices or args.compact_quote_history,
                "compact_quote_history": args.compact_quote_history, "exclusive_sell_size": args.exclusive_sell_size,
                "action_schema_sha256": hashlib.sha256(compact(schema).encode()).hexdigest() if schema else None,
