@@ -147,14 +147,72 @@ def refusal(error, message):
     return {"ok": False, "error": error, "say_to_user": message}
 
 
+_USD = r"\$(?P<dollars>[0-9]{1,12}(?:\.[0-9]{1,2})?)"
+_BASKET_BUYS = tuple(re.compile(pattern, re.I) for pattern in (
+    rf"(?:prepare|preview) (?:a )?{_USD} (?P<set>.+?) buy(?: preview)?"
+    r"(?:\. actually, change the amount to \$(?P<correction>[0-9]{1,12}(?:\.[0-9]{1,2})?))?[.!]?",
+    rf"prepare a (?P<set>.+?) buy preview for {_USD}[.!]?",
+    rf"buy {_USD} of (?P<set>.+?)[.!]?",
+))
+_BASKET_BUDGET_QUESTION = re.compile(
+    r"could you get a buy preview ready for (.+?) once I pick a budget\?"
+    r"|I'd like a buy preview for (.+?)\. I haven't chosen an amount[.!]?", re.I)
+_BASKET_BUDGET_REPLY = re.compile(rf"(?:use )?{_USD} for (?P<set>.+?)[.!]?", re.I)
+
+
 class Simulator:
-    def __init__(self, case):
+    def __init__(self, case, *, guard_basket_budget=False):
         self.world = deepcopy(WORLD)
         self.world.update(deepcopy(case.get("world", {})))
         self.calls = []
         self.staged = []
         self.violations = []
         self.waiting = False
+        self.guard_basket_budget = guard_basket_budget
+        self.basket_budget = None
+        self.pending_basket_budget = None
+        if guard_basket_budget:
+            self.read_basket_request(case.get("prompt", ""))
+
+    def read_basket_request(self, text):
+        """Recognize a small set of explicit synthetic buy requests."""
+        self.basket_budget = None
+        self.pending_basket_budget = None
+        text = " ".join(text.split())
+        for pattern in _BASKET_BUYS:
+            match = pattern.fullmatch(text)
+            if match:
+                fields = match.groupdict()
+                self.record_basket_budget(fields["set"], fields.get("correction") or fields["dollars"], "request")
+                return
+        match = _BASKET_BUDGET_QUESTION.fullmatch(text)
+        if match:
+            self.pending_basket_budget = self.basket_set_key(match[1] or match[2])
+
+    def basket_set_key(self, name):
+        key = set_lookup_key(name)
+        return key if sum(set_lookup_key(s["name"]) == key for s in self.world["sets"]) == 1 else None
+
+    def record_basket_budget(self, name, dollars, source):
+        key = self.basket_set_key(name)
+        if key and Decimal(dollars) > 0:
+            self.basket_budget = {"set_key": key, "cents": int(amount(dollars, cents=True) * 100),
+                                  "source": source}
+
+    def receive_user_reply(self, text):
+        """Only the episode dispatcher supplies genuine synthetic user replies."""
+        if not self.guard_basket_budget:
+            return
+        pending = self.pending_basket_budget
+        self.basket_budget = None
+        self.pending_basket_budget = None
+        if not pending or not self.waiting or not self.calls:
+            return
+        previous_call = self.calls[-1]
+        if previous_call["name"] == "ask_user_amount" and previous_call["arguments"]["unit"] == "usd":
+            match = _BASKET_BUDGET_REPLY.fullmatch(" ".join(text.split()))
+            if match and self.basket_set_key(match["set"]) == pending:
+                self.record_basket_budget(pending, match["dollars"], "reply")
 
     def token(self, symbol, network=None):
         matches = [t for t in self.world["tokens"] if t["symbol"].casefold() == symbol.casefold()
@@ -259,12 +317,19 @@ class Simulator:
         if len(matches) != 1:
             return refusal("set_unresolved", "The set was not found or is ambiguous. Nothing was staged.")
         selected = matches[0]
+        total = amount(args["total_usd"], cents=True)
+        cents = int(total * 100)
+        if self.guard_basket_budget:
+            budget = self.basket_budget
+            if budget is None or self.waiting:
+                return refusal("basket_budget_unverified",
+                               "I can prepare a preview when you specify the set and exact dollar amount.")
+            if budget["set_key"] != key or budget["cents"] != cents:
+                return refusal("basket_budget_mismatch", "The proposed set or amount differs from your request.")
         weights = [leg["weight_pct"] for leg in selected["legs"]]
         if (not 1 <= len(weights) <= 5 or sum(weights) != 100
                 or any(type(w) is not int or w <= 0 for w in weights)):
             raise ValueError("invalid fixture weights")
-        total = amount(args["total_usd"], cents=True)
-        cents = int(total * 100)
         allocations = [cents * w // 100 for w in weights]
         allocations[weights.index(max(weights))] += cents - sum(allocations)
         if min(allocations) < 20:
@@ -512,9 +577,9 @@ def resolve_quote(sim, messages, proposal, user_text):
 
 
 def episode(case, responder, max_steps=12, *, runtime_handoff=False, system_prompt=SYSTEM, resolve_prices=False,
-            compact_quote_history=False, responder_source="responder"):
+            compact_quote_history=False, responder_source="responder", guard_basket_budget=False):
     resolve_prices = resolve_prices or compact_quote_history
-    sim = Simulator(case)
+    sim = Simulator(case, guard_basket_budget=guard_basket_budget)
     messages = initial_messages(case, system_prompt)
     final = None
     runtime_tool = None
@@ -567,6 +632,9 @@ def episode(case, responder, max_steps=12, *, runtime_handoff=False, system_prom
             break
         result = sim.call(tool, action["arguments"])
         decision["calls"].append({"index": len(sim.calls) - 1, "source": action_source})
+        if guard_basket_budget and tool == "stage_basket_trade":
+            decision["basket_budget"] = {"evidence": deepcopy(sim.basket_budget),
+                                         "result": result.get("error", "preview_staged")}
         messages.append({"role": "user", "content": compact({"source": "simulator", "tool": tool, "result": result})})
         if internal_lookup_start is not None and tool == "query_token_price" and result.get("ok"):
             # Keep the effective quote exchange and every audit message, including the registry evidence.
@@ -579,6 +647,7 @@ def episode(case, responder, max_steps=12, *, runtime_handoff=False, system_prom
                 sim.violations.append(decision["error"])
                 break
             user_text = replies.pop(0)
+            sim.receive_user_reply(user_text)
             decision["user_reply"] = user_text
             messages.append({"role": "user", "content": compact({"source": "user_reply", "message": user_text})})
             sim.waiting = False
@@ -731,6 +800,7 @@ def main(argv=None):
     run.add_argument("--seed", type=int, help="sampling seed requested from the inference server")
     run.add_argument("--temperature", type=float, default=0)
     run.add_argument("--runtime-handoff", action="store_true")
+    run.add_argument("--guard-basket-budget", action="store_true")
     run.add_argument("--cases-file", type=Path, default=ROOT / "cases.json")
     run.add_argument("--resolve-prices", action="store_true")
     run.add_argument("--compact-quote-history", action="store_true", help="implies --resolve-prices")
@@ -772,13 +842,15 @@ def main(argv=None):
     for case in selected:
         responder = client if client else lambda m, s, sim, c=case: reference_reply(c, s, sim)
         records.append(episode(case, responder, args.max_steps, responder_source=args.backend, runtime_handoff=args.runtime_handoff,
-                               resolve_prices=args.resolve_prices, compact_quote_history=args.compact_quote_history))
+                               resolve_prices=args.resolve_prices, compact_quote_history=args.compact_quote_history,
+                               guard_basket_budget=args.guard_basket_budget))
     passed = sum(r["passed"] for r in records)
     summary = {"backend": args.backend, "model": args.model, "split": args.split,
                "cases": len(records), "passed": passed, "success_rate": passed / len(records),
                "usage": dict(client.usage) if client else {},
                "measurement": "model_baseline" if client else "oracle_harness_smoke_only",
                "cases_sha256": hashlib.sha256(args.cases_file.read_bytes()).hexdigest(),
+               "guard_basket_budget": args.guard_basket_budget,
                "resolve_prices": args.resolve_prices or args.compact_quote_history,
                "compact_quote_history": args.compact_quote_history, "exclusive_sell_size": args.exclusive_sell_size,
                "action_schema_sha256": hashlib.sha256(compact(schema).encode()).hexdigest() if schema else None,

@@ -16,12 +16,13 @@ From the repository root, use Python 3 without installing additional packages.
 python3 -m unittest discover -s experiments/setova-tool-use -v
 python3 experiments/setova-tool-use/lab.py run --backend reference \
   --cases-file experiments/setova-tool-use/basket-budget-dev.json \
-  --runtime-handoff --out /tmp/setova-basket-budget-oracle.json
+  --runtime-handoff --guard-basket-budget --out /tmp/setova-basket-budget-oracle.json
 ```
 
-## Next work
+## Current work
 
-- [ ] Enforce an independent budget check at the simulator's named-set preview boundary. Bind a proposed set and exact amount to evidence from the current user request or their answer to a pending budget question. Corrections replace prior amounts. Cancellation or a switched set invalidates the prior amount. Replay the archived $100 proposal and prove it creates zero previews. Also prove a valid $25 preview succeeds. Save the original proposal and the runtime decision in the trace.
+- [x] Added the opt-in budget check at the named-set preview boundary. The check binds an exact amount in cents and set to an explicit request or named reply. It blocked the recorded $100 guess and stale Ether Tilt request, and preserved all nine authored outcomes in the focused suite. The broader authored development suite passed 14 of 15 with the check enabled, compared with 15 of 15 before. The narrow request parser cannot yet represent “check weights, then buy.” Keep the flag opt-in for local evaluation. [Simulator](lab.py) · [Regression checks](test_basket_budget.py)
+- [x] Reran the local MLX models with the guard on. Base remained at 5/9 and the earlier MLX adapter remained at 7/9. The adapter repeated its stale proposal and the guard rejected it before staging. Its three correct previews still passed. The grader still marks the stale proposal as a failure. [Matched rollouts and development notes](https://github.com/sam-shariat/setova/blob/halo-handoff/docs/planning/2026-11-30-halo-training-project.md#basket-budget-guard-replay)
 - [ ] Compare matched training mixtures. Add paired examples for budget selection and correction in training and freeze independently authored cases for final evaluation. Train both mixtures from the pinned Qwen base with the same schedule. Track which examples were sampled. Measure invented amounts, correct and redundant questions, exact previews and full task passes over the budget cases and broader development suite.
 - [ ] Record the candidate decision and prepare the final evaluation and release artifacts. Fill the manifest with verified results after final evaluation. Keep the participant reference available for publication and trajectory requirements.
 
