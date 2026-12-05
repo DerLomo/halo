@@ -1,0 +1,46 @@
+{
+  "cases": 12,
+  "dataset_sha256": "921a9ba49387cedc3185e6a293d06e51e5cfc20770138abbb0dfbe45900ef9fa",
+  "authorship": "Codex authored these synthetic development cases after reviewing earlier evidence.",
+  "discarded_setup_run": "The first run was stopped before scoring. One follow-up matched a training template and was rewritten before the final freeze.",
+  "measures": [
+    "complete episode pass",
+    "stage proposal on a forbidden episode",
+    "wrong or unsolicited staged preview",
+    "exact successful preview"
+  ],
+  "checks": {
+    "cases.json": {
+      "case_pairs": 816,
+      "matches": {}
+    },
+    "basket-budget-dev.json": {
+      "case_pairs": 108,
+      "matches": {}
+    },
+    "basket-budget-train.json": {
+      "case_pairs": 84,
+      "matches": {}
+    },
+    "basket-network-train.json": {
+      "case_pairs": 96,
+      "matches": {}
+    },
+    "network-dev.json": {
+      "case_pairs": 96,
+      "matches": {}
+    },
+    "persona-dev.json": {
+      "case_pairs": 240,
+      "matches": {}
+    },
+    "routing-cases.json": {
+      "case_pairs": 144,
+      "matches": {}
+    },
+    "spoken-sale-train.json": {
+      "case_pairs": 96,
+      "matches": {}
+    }
+  }
+}

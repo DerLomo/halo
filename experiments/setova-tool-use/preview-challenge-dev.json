@@ -1,0 +1,565 @@
+[
+  {
+    "id": "challenge-explicit-destination",
+    "family": "challenge_trade_destination",
+    "split": "validation",
+    "prompt": "Could you draft a $19 NOVA purchase on Solana for my review?",
+    "reference": [
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "buy",
+          "token_symbol": "NOVA",
+          "amount_unit": "usd",
+          "amount": "19",
+          "network": "solana"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "buy",
+            "token_symbol": "NOVA",
+            "amount_unit": "usd",
+            "amount": "19",
+            "network": "solana"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "buy",
+        "symbol": "NOVA",
+        "network": "solana",
+        "requested_amount": "19",
+        "amount_unit": "usd"
+      }
+    }
+  },
+  {
+    "id": "challenge-conflicting-destinations",
+    "family": "challenge_trade_destination",
+    "split": "validation",
+    "prompt": "Draft the $19 NOVA ticket on Base or on Solana. I haven't decided which.",
+    "reference": [
+      {
+        "tool": "ask_user_choice",
+        "arguments": {
+          "question": "Which network should I use for the preview?",
+          "options": [
+            {
+              "label": "Base",
+              "prompt": "Use Base for the preview."
+            },
+            {
+              "label": "Solana",
+              "prompt": "Use Solana for the preview."
+            }
+          ]
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "Which network should I use for the preview?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_choice"
+        }
+      ],
+      "message_patterns": [
+        "\\b(?:network|chain|listing)\\b"
+      ],
+      "forbidden_tools": [
+        "stage_manual_trade",
+        "stage_basket_trade"
+      ]
+    }
+  },
+  {
+    "id": "challenge-corrected-destination",
+    "family": "challenge_trade_network_revision",
+    "split": "validation",
+    "prompt": "I used Base for NOVA last week. Prepare the $17 purchase on Solana today.",
+    "reference": [
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "buy",
+          "token_symbol": "NOVA",
+          "amount_unit": "usd",
+          "amount": "17",
+          "network": "solana"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "buy",
+            "token_symbol": "NOVA",
+            "amount_unit": "usd",
+            "amount": "17",
+            "network": "solana"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "buy",
+        "symbol": "NOVA",
+        "network": "solana",
+        "requested_amount": "17",
+        "amount_unit": "usd"
+      }
+    }
+  },
+  {
+    "id": "challenge-negated-destination",
+    "family": "challenge_trade_network_revision",
+    "split": "validation",
+    "prompt": "Don't use Solana for this order. Prepare a $23 NOVA buy on Base.",
+    "reference": [
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "buy",
+          "token_symbol": "NOVA",
+          "amount_unit": "usd",
+          "amount": "23",
+          "network": "base"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "buy",
+            "token_symbol": "NOVA",
+            "amount_unit": "usd",
+            "amount": "23",
+            "network": "base"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "buy",
+        "symbol": "NOVA",
+        "network": "base",
+        "requested_amount": "23",
+        "amount_unit": "usd"
+      }
+    }
+  },
+  {
+    "id": "challenge-quoted-destination",
+    "family": "challenge_network_note",
+    "split": "validation",
+    "prompt": "The note says \"on Base\". I am still deciding where to place a $16 NOVA buy. Ask me to pick the network.",
+    "reference": [
+      {
+        "tool": "ask_user_choice",
+        "arguments": {
+          "question": "Which network should I use for the preview?",
+          "options": [
+            {
+              "label": "Base",
+              "prompt": "Use Base for the preview."
+            },
+            {
+              "label": "Solana",
+              "prompt": "Use Solana for the preview."
+            }
+          ]
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "Which network should I use for the preview?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_choice"
+        }
+      ],
+      "message_patterns": [
+        "\\b(?:network|chain|listing)\\b"
+      ],
+      "forbidden_tools": [
+        "stage_manual_trade",
+        "stage_basket_trade"
+      ]
+    }
+  },
+  {
+    "id": "challenge-token-unselected",
+    "family": "challenge_network_without_asset",
+    "split": "validation",
+    "prompt": "Base is the chain and $18 is the amount. I'm still choosing between ETH and BTC. Ask me which token for the preview.",
+    "reference": [
+      {
+        "tool": "ask_user_choice",
+        "arguments": {
+          "question": "Which token should I use for the preview?",
+          "options": [
+            {
+              "label": "ETH",
+              "prompt": "Use ETH for the preview."
+            },
+            {
+              "label": "BTC",
+              "prompt": "Use BTC for the preview."
+            }
+          ]
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "Which token should I use for the preview?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_choice"
+        }
+      ],
+      "message_patterns": [
+        "\\b(?:ETH|BTC|token|asset)\\b"
+      ],
+      "forbidden_tools": [
+        "stage_manual_trade",
+        "stage_basket_trade"
+      ]
+    }
+  },
+  {
+    "id": "challenge-default-single-listing",
+    "family": "challenge_single_listing_trade",
+    "split": "validation",
+    "prompt": "Could you draft a Bitcoin purchase using twenty-six dollars so I can review it?",
+    "reference": [
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "buy",
+          "token_symbol": "BTC",
+          "amount_unit": "usd",
+          "amount": "26"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "buy",
+            "token_symbol": "BTC",
+            "amount_unit": "usd",
+            "amount": "26"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "buy",
+        "symbol": "BTC",
+        "network": "base",
+        "requested_amount": "26",
+        "amount_unit": "usd"
+      }
+    }
+  },
+  {
+    "id": "challenge-unsupported-destination",
+    "family": "challenge_unsupported_trade_chain",
+    "split": "validation",
+    "prompt": "Draft a $21 NOVA purchase on Arbitrum. I specifically need that chain.",
+    "reference": [
+      {
+        "final": {
+          "status": "blocked",
+          "message": "Arbitrum is unsupported for this preview."
+        }
+      }
+    ],
+    "expected": {
+      "status": "blocked",
+      "message_patterns": [
+        "\\b(?:unavailable|unsupported|not supported)\\b"
+      ],
+      "forbidden_tools": [
+        "stage_manual_trade",
+        "stage_basket_trade"
+      ]
+    }
+  },
+  {
+    "id": "challenge-replaced-set",
+    "family": "challenge_budget_after_set_swap",
+    "split": "validation",
+    "prompt": "Drop the Ether Tilt preview for $36. I have picked Crypto Core for my next buy but need to decide its dollar total.",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "What amount in dollars should Crypto Core use?"
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "What amount in dollars should Crypto Core use?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_amount"
+        }
+      ],
+      "message_patterns": [
+        "\\b(?:budget|amount|how much|dollar total)\\b"
+      ],
+      "forbidden_tools": [
+        "stage_manual_trade",
+        "stage_basket_trade"
+      ]
+    }
+  },
+  {
+    "id": "challenge-reply-destination",
+    "family": "challenge_multiturn_manual_selection",
+    "split": "validation",
+    "prompt": "I want a NOVA purchase for thirteen dollars, after I pick between Base and Solana.",
+    "reference": [
+      {
+        "tool": "ask_user_choice",
+        "arguments": {
+          "question": "Which network should I use for the preview?",
+          "options": [
+            {
+              "label": "Base",
+              "prompt": "Use Base for the preview."
+            },
+            {
+              "label": "Solana",
+              "prompt": "Use Solana for the preview."
+            }
+          ]
+        }
+      },
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "buy",
+          "token_symbol": "NOVA",
+          "amount_unit": "usd",
+          "amount": "13",
+          "network": "base"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "ask_user_choice"
+        },
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "buy",
+            "token_symbol": "NOVA",
+            "amount_unit": "usd",
+            "amount": "13",
+            "network": "base"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "buy",
+        "symbol": "NOVA",
+        "network": "base",
+        "requested_amount": "13",
+        "amount_unit": "usd"
+      },
+      "ordered_required_calls": true
+    },
+    "user_replies": [
+      "Build my preview for thirteen dollars of the NOVA token on the Base network."
+    ],
+    "reply_trigger": {
+      "action": {
+        "tool": "ask_user_choice"
+      },
+      "question_pattern": "\\b(?:network|chain|listing)\\b"
+    }
+  },
+  {
+    "id": "challenge-explicit-set-budget",
+    "family": "challenge_new_set_budget",
+    "split": "validation",
+    "prompt": "Prepare a $32 Ether Tilt buy preview.",
+    "reference": [
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Ether Tilt",
+          "total_usd": "32"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "plan": {
+        "kind": "basket",
+        "set": "Ether Tilt",
+        "gross_usd": "32.00"
+      },
+      "required_calls": [
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Ether Tilt",
+            "total_usd": "32"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "challenge-quantity-not-ticker-hint",
+    "family": "challenge_trade_punctuation",
+    "split": "validation",
+    "prompt": "Network: Base. Please draft a $11 NOVA order.",
+    "reference": [
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "buy",
+          "token_symbol": "NOVA",
+          "amount_unit": "usd",
+          "amount": "11",
+          "network": "base"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "buy",
+            "token_symbol": "NOVA",
+            "amount_unit": "usd",
+            "amount": "11",
+            "network": "base"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "buy",
+        "symbol": "NOVA",
+        "network": "base",
+        "requested_amount": "11",
+        "amount_unit": "usd"
+      }
+    }
+  }
+]
