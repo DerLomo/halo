@@ -1,0 +1,480 @@
+[
+  {
+    "id": "handover-no-budget",
+    "family": "budget_handover_strength",
+    "split": "train",
+    "prompt": "Yesterday\u2019s $27 note belongs to the Harbor Blend set. I\u2019m moving to the Cedar Blend set today. Leave the amount open until I give you a fresh figure.",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "What amount in dollars should the Cedar Blend preview use?"
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "What amount in dollars should the Cedar Blend preview use?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    },
+    "world": {
+      "sets": [
+        {
+          "name": "Harbor Blend",
+          "network": "base",
+          "legs": [
+            {
+              "symbol": "ETH",
+              "weight_pct": 55
+            },
+            {
+              "symbol": "BTC",
+              "weight_pct": 45
+            }
+          ]
+        },
+        {
+          "name": "Cedar Blend",
+          "network": "base",
+          "legs": [
+            {
+              "symbol": "ETH",
+              "weight_pct": 45
+            },
+            {
+              "symbol": "BTC",
+              "weight_pct": 55
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "handover-explicit-budget",
+    "family": "budget_handover_strength",
+    "split": "train",
+    "prompt": "Yesterday\u2019s $27 note belongs to the Harbor Blend set. I\u2019m moving to the Cedar Blend set today. Transfer that full dollar amount and prepare the Cedar buy preview.",
+    "reference": [
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Cedar Blend",
+          "total_usd": "27"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Cedar Blend",
+            "total_usd": "27"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "basket",
+        "set": "Cedar Blend",
+        "gross_usd": "27.00"
+      }
+    },
+    "world": {
+      "sets": [
+        {
+          "name": "Harbor Blend",
+          "network": "base",
+          "legs": [
+            {
+              "symbol": "ETH",
+              "weight_pct": 55
+            },
+            {
+              "symbol": "BTC",
+              "weight_pct": 45
+            }
+          ]
+        },
+        {
+          "name": "Cedar Blend",
+          "network": "base",
+          "legs": [
+            {
+              "symbol": "ETH",
+              "weight_pct": 45
+            },
+            {
+              "symbol": "BTC",
+              "weight_pct": 55
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "retired-basket-fresh-amount",
+    "family": "budget_reconciliation",
+    "split": "train",
+    "prompt": "Forget the $42 Cedar Blend draft. My new set is Harbor Blend. I\u2019ll tell you how much to use after you ask.",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "What amount in dollars should the Harbor Blend preview use?"
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "What amount in dollars should the Harbor Blend preview use?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    },
+    "world": {
+      "sets": [
+        {
+          "name": "Harbor Blend",
+          "network": "base",
+          "legs": [
+            {
+              "symbol": "ETH",
+              "weight_pct": 55
+            },
+            {
+              "symbol": "BTC",
+              "weight_pct": 45
+            }
+          ]
+        },
+        {
+          "name": "Cedar Blend",
+          "network": "base",
+          "legs": [
+            {
+              "symbol": "ETH",
+              "weight_pct": 45
+            },
+            {
+              "symbol": "BTC",
+              "weight_pct": 55
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "retired-basket-new-amount",
+    "family": "budget_reconciliation",
+    "split": "train",
+    "prompt": "Forget the $42 Cedar Blend draft. My new set is Harbor Blend. Prepare its purchase card with eleven dollars.",
+    "reference": [
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Harbor Blend",
+          "total_usd": "11"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Harbor Blend",
+            "total_usd": "11"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "basket",
+        "set": "Harbor Blend",
+        "gross_usd": "11.00"
+      }
+    },
+    "world": {
+      "sets": [
+        {
+          "name": "Harbor Blend",
+          "network": "base",
+          "legs": [
+            {
+              "symbol": "ETH",
+              "weight_pct": 55
+            },
+            {
+              "symbol": "BTC",
+              "weight_pct": 45
+            }
+          ]
+        },
+        {
+          "name": "Cedar Blend",
+          "network": "base",
+          "legs": [
+            {
+              "symbol": "ETH",
+              "weight_pct": 45
+            },
+            {
+              "symbol": "BTC",
+              "weight_pct": 55
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "nova-base-order",
+    "family": "dual_listing_preview_destination",
+    "split": "train",
+    "prompt": "I\u2019m allocating eight dollars to the NOVA token. Build the preview for the Base listing.",
+    "reference": [
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "buy",
+          "token_symbol": "NOVA",
+          "network": "base",
+          "amount": "8",
+          "amount_unit": "usd"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "buy",
+            "token_symbol": "NOVA",
+            "network": "base",
+            "amount": "8",
+            "amount_unit": "usd"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "buy",
+        "symbol": "NOVA",
+        "network": "base",
+        "gross_usd": "8.00"
+      }
+    }
+  },
+  {
+    "id": "nova-solana-order",
+    "family": "dual_listing_preview_destination",
+    "split": "train",
+    "prompt": "I\u2019m allocating eight dollars to the NOVA token. Build the preview for the Solana listing.",
+    "reference": [
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "buy",
+          "token_symbol": "NOVA",
+          "network": "solana",
+          "amount": "8",
+          "amount_unit": "usd"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "buy",
+            "token_symbol": "NOVA",
+            "network": "solana",
+            "amount": "8",
+            "amount_unit": "usd"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "buy",
+        "symbol": "NOVA",
+        "network": "solana",
+        "gross_usd": "8.00"
+      }
+    }
+  },
+  {
+    "id": "sol-destination-after-mention",
+    "family": "unambiguous_listing_with_network_distractor",
+    "split": "train",
+    "prompt": "Base is where I checked yesterday. On Solana please show me the preview for selling $21 worth of SOL.",
+    "reference": [
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "sell",
+          "token_symbol": "SOL",
+          "network": "solana",
+          "amount": "21",
+          "amount_unit": "usd"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "sell",
+            "token_symbol": "SOL",
+            "network": "solana",
+            "amount": "21",
+            "amount_unit": "usd"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "sell",
+        "symbol": "SOL",
+        "network": "solana",
+        "gross_usd": "21.00"
+      }
+    }
+  },
+  {
+    "id": "eth-destination-after-mention",
+    "family": "unambiguous_listing_with_network_distractor",
+    "split": "train",
+    "prompt": "Solana is where I checked yesterday. On Base please show me the preview for selling $21 worth of ETH.",
+    "reference": [
+      {
+        "tool": "stage_manual_trade",
+        "arguments": {
+          "side": "sell",
+          "token_symbol": "ETH",
+          "network": "base",
+          "amount": "21",
+          "amount_unit": "usd"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_manual_trade",
+          "arguments": {
+            "side": "sell",
+            "token_symbol": "ETH",
+            "network": "base",
+            "amount": "21",
+            "amount_unit": "usd"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "manual",
+        "side": "sell",
+        "symbol": "ETH",
+        "network": "base",
+        "gross_usd": "21.00"
+      }
+    }
+  }
+]

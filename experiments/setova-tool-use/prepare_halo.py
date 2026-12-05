@@ -26,9 +26,32 @@ FIRST_ACTION_PAIRS = (
 )
 
 
-def export_paired_turns(cases, directory, *, spoken_sales=False, basket_budgets=False):
+def assistant_targets(path):
+    targets = []
+    for case in load_cases(path):
+        if case["split"] != "train":
+            raise ValueError(f"{path.name} requires training-only fixtures")
+        trace = episode(case, lambda m, i, sim: reference_reply(case, i, sim), runtime_handoff=True)
+        if not trace["passed"]:
+            raise ValueError(f"invalid training reference {case['id']}: {trace['reasons']}")
+        for index, message in enumerate(trace["messages"]):
+            if message["role"] == "assistant":
+                targets.append({"prompt": trace["messages"][:index + 1], "case_id": case["id"],
+                                "assistant_message_index": index})
+    return targets
+
+
+def replace_targets(rows, slots, path):
+    targets = assistant_targets(path)
+    if len(targets) != len(slots):
+        raise ValueError(f"{path.name} must supply {len(slots)} assistant targets")
+    for slot, row in zip(slots, targets):
+        rows[slot] = row
+
+
+def export_paired_turns(cases, directory, *, spoken_sales=False, basket_budgets=False, basket_networks=False):
     """Expand supervised prefixes and recreate the paired adapter's first-action weights."""
-    if spoken_sales and basket_budgets:
+    if sum((spoken_sales, basket_budgets, basket_networks)) > 1:
         raise ValueError("select one training mixture")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -60,10 +83,11 @@ def export_paired_turns(cases, directory, *, spoken_sales=False, basket_budgets=
     extra = [case_id for pair in FIRST_ACTION_PAIRS for case_id in pair] * 3
     slots = sorted(rng.sample(replaceable, len(extra)))
     rng.shuffle(extra)
-    replacement_slots = {}
+    repeats = {}
     for slot, case_id in zip(slots, extra):
         splits["train"][slot] = first[case_id]
-        replacement_slots.setdefault(case_id, slot)
+        repeats.setdefault(case_id, []).append(slot)
+    replacement_slots = {case_id: indices[0] for case_id, indices in repeats.items()}
     if spoken_sales:
         spoken_file = ROOT / "spoken-sale-train.json"
         spoken = load_cases(spoken_file)
@@ -75,23 +99,13 @@ def export_paired_turns(cases, directory, *, spoken_sales=False, basket_budgets=
             messages = episode(case, lambda m, i, sim: reference_reply(case, i, sim))["messages"][:3]
             splits["train"][replacement_slots[old_id]] = {
                 "prompt": messages, "case_id": case["id"], "assistant_message_index": 2}
-    if basket_budgets:
+    if basket_budgets or basket_networks:
         basket_file = ROOT / "basket-budget-train.json"
-        targets = []
-        for case in load_cases(basket_file):
-            if case["split"] != "train":
-                raise ValueError("the basket mixture requires training-only fixtures")
-            trace = episode(case, lambda m, i, sim: reference_reply(case, i, sim), runtime_handoff=True)
-            if not trace["passed"]:
-                raise ValueError(f"invalid basket training reference {case['id']}: {trace['reasons']}")
-            for index, message in enumerate(trace["messages"]):
-                if message["role"] == "assistant":
-                    targets.append({"prompt": trace["messages"][:index + 1], "case_id": case["id"],
-                                    "assistant_message_index": index})
-        if len(targets) != len(replacement_slots):
-            raise ValueError("the basket mixture must replace one repeated row per control case")
-        for slot, row in zip(replacement_slots.values(), targets):
-            splits["train"][slot] = row
+        replace_targets(splits["train"], list(replacement_slots.values()), basket_file)
+    if basket_networks:
+        network_file = ROOT / "basket-network-train.json"
+        network_slots = sorted(indices[1] for indices in repeats.values())
+        replace_targets(splits["train"], network_slots, network_file)
     counts = {}
     hashes = {}
     for split, rows in splits.items():
@@ -103,9 +117,13 @@ def export_paired_turns(cases, directory, *, spoken_sales=False, basket_budgets=
                 "test_exported": False, "cases_sha256": hashlib.sha256((ROOT / "cases.json").read_bytes()).hexdigest()}
     if spoken_sales:
         manifest.update(treatment="paired_spoken_sales", spoken_cases_sha256=hashlib.sha256(spoken_file.read_bytes()).hexdigest())
-    if basket_budgets:
+    if basket_budgets or basket_networks:
         manifest.update(treatment="paired_basket_budgets", basket_cases_sha256=hashlib.sha256(basket_file.read_bytes()).hexdigest(),
                         replacement_slots=list(replacement_slots.values()))
+    if basket_networks:
+        manifest.update(treatment="paired_basket_budgets_and_networks",
+                        network_cases_sha256=hashlib.sha256(network_file.read_bytes()).hexdigest(),
+                        additional_replacement_slots=network_slots)
     (directory / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return counts
 
@@ -133,6 +151,8 @@ def main():
     mixture = parser.add_mutually_exclusive_group()
     mixture.add_argument("--spoken-sales", action="store_true", help="replace eight repeats with spoken-sale targets")
     mixture.add_argument("--basket-budgets", action="store_true", help="replace eight repeats with basket-budget targets")
+    mixture.add_argument("--basket-networks", action="store_true",
+                         help="keep basket-budget targets and add eight basket-switch and network targets")
     parser.add_argument("--export-only", action="store_true", help="write JSONL without downloading or tokenizing the base model")
     parser.add_argument("--out", default="halo-dataset")
     parser.add_argument("--model-dir", default="model")
@@ -141,7 +161,7 @@ def main():
     parser.add_argument("--max-length", type=int, default=8192)
     parser.add_argument("--local-files-only", action="store_true")
     args = parser.parse_args()
-    if (args.spoken_sales or args.basket_budgets) and not args.paired_turns:
+    if (args.spoken_sales or args.basket_budgets or args.basket_networks) and not args.paired_turns:
         parser.error("training mixtures require --paired-turns and last-assistant masking")
     # Validate fixtures and destinations before downloading anything.
     cases = load_cases()
@@ -160,7 +180,7 @@ def main():
             parser.error("use the Halo environment, which provides datasets, huggingface_hub and transformers")
     if args.paired_turns:
         counts = export_paired_turns(cases, args.export_dir, spoken_sales=args.spoken_sales,
-                                     basket_budgets=args.basket_budgets)
+                                     basket_budgets=args.basket_budgets, basket_networks=args.basket_networks)
     else:
         counts = export_sft(cases, args.export_dir)
     if args.export_only:
@@ -183,7 +203,7 @@ def main():
         halo_version = None
     report = {"model": MODEL, "model_revision": MODEL_REVISION, "recipe_source_commit": RECIPE_SOURCE_COMMIT,
               "installed_whitehalo": halo_version, "paired_turns": args.paired_turns, "spoken_sales": args.spoken_sales,
-              "basket_budgets": args.basket_budgets,
+              "basket_budgets": args.basket_budgets, "basket_networks": args.basket_networks,
               "max_length": args.max_length, "assistant_marker": ASSISTANT_MARKER,
               "rows": audit, "rendered_samples": samples,
               "note": "Template/length preflight only. Inspect Halo's decoded labels/masks before training."}

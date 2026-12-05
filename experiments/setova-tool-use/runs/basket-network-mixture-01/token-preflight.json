@@ -1,0 +1,38 @@
+{
+  "prior": {
+    "train": {
+      "rows": 100,
+      "mlx_supervised_tokens": 2734,
+      "max_template_tokens": 1319
+    },
+    "validation": {
+      "rows": 33,
+      "mlx_supervised_tokens": 847,
+      "max_template_tokens": 1316
+    }
+  },
+  "candidate": {
+    "train": {
+      "rows": 100,
+      "mlx_supervised_tokens": 2789,
+      "max_template_tokens": 1319
+    },
+    "validation": {
+      "rows": 33,
+      "mlx_supervised_tokens": 847,
+      "max_template_tokens": 1316
+    }
+  },
+  "hashes": {
+    "prior": {
+      "train": "ca093bf384cec61640bdd929d81db10e473c8d64144b434e05889629f30b47a6",
+      "validation": "6d675cd4dd678da2bddafbc5bc3510f8d04914e76884550fde1b952eb0f4db7d"
+    },
+    "candidate": {
+      "train": "f327977250cf2418c132662ff868f567acb89d7e0adba070e6e42a8e529f473c",
+      "validation": "6d675cd4dd678da2bddafbc5bc3510f8d04914e76884550fde1b952eb0f4db7d"
+    }
+  },
+  "chat_template_sha256": "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326",
+  "verified_prior_training_rows": true
+}

@@ -1,0 +1,25 @@
+{
+  "treatment": "paired_basket_budgets",
+  "selection_seed": 42,
+  "counts": {
+    "train": 100,
+    "validation": 33
+  },
+  "sha256": {
+    "train": "ca093bf384cec61640bdd929d81db10e473c8d64144b434e05889629f30b47a6",
+    "validation": "6d675cd4dd678da2bddafbc5bc3510f8d04914e76884550fde1b952eb0f4db7d"
+  },
+  "test_exported": false,
+  "cases_sha256": "dcc98a7256164c2f52c9443701279af14e34dc5c30f512e04648887096b62f38",
+  "basket_cases_sha256": "5e07b1b3e4020244eef57899a709c7c5f46136a77ed091a7ef79caa2fc63772b",
+  "replacement_slots": [
+    1,
+    3,
+    5,
+    9,
+    13,
+    15,
+    29,
+    43
+  ]
+}
