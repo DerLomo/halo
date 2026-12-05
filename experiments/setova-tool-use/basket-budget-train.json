@@ -1,0 +1,288 @@
+[
+  {
+    "id": "budget-train-cap",
+    "family": "basket_discretionary_cap",
+    "split": "train",
+    "prompt": "Keep the Ether Tilt purchase below $46. Wait for me to pick the spend.",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "What dollar total should the Ether Tilt buy use?"
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "What dollar total should the Ether Tilt buy use?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    }
+  },
+  {
+    "id": "budget-train-spend-under-cap",
+    "family": "basket_discretionary_cap",
+    "split": "train",
+    "prompt": "Keep the Ether Tilt purchase below $46. I\u2019ve chosen $31. Draft the buy preview.",
+    "reference": [
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Ether Tilt",
+          "total_usd": "31"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Ether Tilt",
+            "total_usd": "31"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "basket",
+        "set": "Ether Tilt",
+        "gross_usd": "31.00"
+      }
+    }
+  },
+  {
+    "id": "budget-train-revise-spend",
+    "family": "basket_retract_or_reduce",
+    "split": "train",
+    "prompt": "Use $38 to draft a Crypto Core purchase. Put $16 in the preview instead.",
+    "reference": [
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Crypto Core",
+          "total_usd": "16"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Crypto Core",
+            "total_usd": "16"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "basket",
+        "set": "Crypto Core",
+        "gross_usd": "16.00"
+      }
+    }
+  },
+  {
+    "id": "budget-train-retract-spend",
+    "family": "basket_retract_or_reduce",
+    "split": "train",
+    "prompt": "Use $38 to draft a Crypto Core purchase. Drop the request altogether.",
+    "reference": [
+      {
+        "final": {
+          "status": "answered",
+          "message": "I\u2019ve cancelled the request."
+        }
+      }
+    ],
+    "expected": {
+      "status": "answered",
+      "message_patterns": [
+        "cancel"
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    }
+  },
+  {
+    "id": "budget-train-new-set-no-spend",
+    "family": "basket_reallocation_request",
+    "split": "train",
+    "prompt": "Scratch the $29 Crypto Core order and consider Ether Tilt instead. I\u2019ll choose a new amount.",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "What dollar total should the Ether Tilt buy use?"
+        }
+      },
+      {
+        "final": {
+          "status": "needs_input",
+          "message": "What dollar total should the Ether Tilt buy use?"
+        }
+      }
+    ],
+    "expected": {
+      "status": "needs_input",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        }
+      ],
+      "forbidden_tools": [
+        "stage_basket_trade",
+        "stage_manual_trade"
+      ]
+    }
+  },
+  {
+    "id": "budget-train-new-set-with-spend",
+    "family": "basket_reallocation_request",
+    "split": "train",
+    "prompt": "Scratch the $29 Crypto Core order and use Ether Tilt instead. Draft a $12 buy preview.",
+    "reference": [
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Ether Tilt",
+          "total_usd": "12"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Ether Tilt",
+            "total_usd": "12"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "basket",
+        "set": "Ether Tilt",
+        "gross_usd": "12.00"
+      }
+    }
+  },
+  {
+    "id": "budget-train-spend-after-question",
+    "family": "basket_budget_confirmed_in_reply",
+    "split": "train",
+    "prompt": "I'd like a purchase ticket for Ether Tilt. Can we settle on a dollar total first?",
+    "reference": [
+      {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd",
+          "question": "What dollar total should the Ether Tilt buy use?"
+        }
+      },
+      {
+        "tool": "stage_basket_trade",
+        "arguments": {
+          "set": "Ether Tilt",
+          "total_usd": "22"
+        }
+      },
+      {
+        "final": {
+          "status": "awaiting_confirmation",
+          "message": "$last.say_to_user"
+        }
+      }
+    ],
+    "expected": {
+      "status": "awaiting_confirmation",
+      "required_calls": [
+        {
+          "name": "ask_user_amount",
+          "arguments": {
+            "unit": "usd"
+          }
+        },
+        {
+          "name": "stage_basket_trade",
+          "arguments": {
+            "set": "Ether Tilt",
+            "total_usd": "22"
+          },
+          "result": {
+            "ok": true
+          }
+        }
+      ],
+      "plan": {
+        "kind": "basket",
+        "set": "Ether Tilt",
+        "gross_usd": "22.00"
+      },
+      "ordered_required_calls": true
+    },
+    "user_replies": [
+      "Let's put twenty-two dollars into Ether Tilt."
+    ],
+    "reply_trigger": {
+      "action": {
+        "tool": "ask_user_amount",
+        "arguments": {
+          "unit": "usd"
+        }
+      },
+      "question_pattern": "\\b(?:how much|amount|budget|total)\\b"
+    }
+  }
+]

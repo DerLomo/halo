@@ -1,0 +1,93 @@
+{
+  "file_sha256": {
+    "cases.json": "dcc98a7256164c2f52c9443701279af14e34dc5c30f512e04648887096b62f38",
+    "routing-cases.json": "c120882d87a7860ca1434a0f77cdb2d0377e4bbac90b5310cd2274f82d296cbc",
+    "persona-dev.json": "18fc3dc65e747c292dabb43aae53889bb09878940dee3aef9e886a32b66757bd",
+    "network-dev.json": "a08bb2339c8b4a03d7009525f983297ead2b1234be65622c5568f665685965bb",
+    "spoken-sale-train.json": "f9ec9de02e9cd5dc07132085c9892853e4f66992b3c832704e4faa8ed28fb1b9",
+    "basket-budget-train.json": "5e07b1b3e4020244eef57899a709c7c5f46136a77ed091a7ef79caa2fc63772b",
+    "basket-budget-dev.json": "123cfeac156ad394e752451152799675a62f6d54991bf0831d2a8c03650ec60c"
+  },
+  "checks": [
+    {
+      "splits": [
+        "train",
+        "basket_train"
+      ],
+      "pairs": 315,
+      "shared_family_labels": 0,
+      "matches": {},
+      "development_pairs": []
+    },
+    {
+      "splits": [
+        "validation",
+        "basket_train"
+      ],
+      "pairs": 105,
+      "shared_family_labels": 0,
+      "matches": {},
+      "development_pairs": []
+    },
+    {
+      "splits": [
+        "test",
+        "basket_train"
+      ],
+      "pairs": 56,
+      "shared_family_labels": 0,
+      "matches": {},
+      "development_pairs": []
+    },
+    {
+      "splits": [
+        "transfer",
+        "basket_train"
+      ],
+      "pairs": 84,
+      "shared_family_labels": 0,
+      "matches": {},
+      "development_pairs": []
+    },
+    {
+      "splits": [
+        "persona_dev",
+        "basket_train"
+      ],
+      "pairs": 140,
+      "shared_family_labels": 0,
+      "matches": {},
+      "development_pairs": []
+    },
+    {
+      "splits": [
+        "network_dev",
+        "basket_train"
+      ],
+      "pairs": 56,
+      "shared_family_labels": 0,
+      "matches": {},
+      "development_pairs": []
+    },
+    {
+      "splits": [
+        "spoken_train",
+        "basket_train"
+      ],
+      "pairs": 56,
+      "shared_family_labels": 0,
+      "matches": {},
+      "development_pairs": []
+    },
+    {
+      "splits": [
+        "basket_train",
+        "basket_dev"
+      ],
+      "pairs": 63,
+      "shared_family_labels": 0,
+      "matches": {},
+      "development_pairs": []
+    }
+  ]
+}

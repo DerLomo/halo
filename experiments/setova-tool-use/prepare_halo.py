@@ -26,8 +26,10 @@ FIRST_ACTION_PAIRS = (
 )
 
 
-def export_paired_turns(cases, directory, *, spoken_sales=False):
+def export_paired_turns(cases, directory, *, spoken_sales=False, basket_budgets=False):
     """Expand supervised prefixes and recreate the paired adapter's first-action weights."""
+    if spoken_sales and basket_budgets:
+        raise ValueError("select one training mixture")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     splits = {"train": [], "validation": []}
@@ -58,15 +60,14 @@ def export_paired_turns(cases, directory, *, spoken_sales=False):
     extra = [case_id for pair in FIRST_ACTION_PAIRS for case_id in pair] * 3
     slots = sorted(rng.sample(replaceable, len(extra)))
     rng.shuffle(extra)
+    replacement_slots = {}
     for slot, case_id in zip(slots, extra):
         splits["train"][slot] = first[case_id]
+        replacement_slots.setdefault(case_id, slot)
     if spoken_sales:
         spoken_file = ROOT / "spoken-sale-train.json"
         spoken = load_cases(spoken_file)
         # One repeated first action from each of the eight control cases changes.
-        replacement_slots = {}
-        for slot, old_id in zip(slots, extra):
-            replacement_slots.setdefault(old_id, slot)
         controls = [case_id for pair in FIRST_ACTION_PAIRS for case_id in pair]
         if len(spoken) != len(controls) or any(c["split"] != "train" for c in spoken):
             raise ValueError("the spoken-sale mixture requires eight training-only fixtures")
@@ -74,6 +75,23 @@ def export_paired_turns(cases, directory, *, spoken_sales=False):
             messages = episode(case, lambda m, i, sim: reference_reply(case, i, sim))["messages"][:3]
             splits["train"][replacement_slots[old_id]] = {
                 "prompt": messages, "case_id": case["id"], "assistant_message_index": 2}
+    if basket_budgets:
+        basket_file = ROOT / "basket-budget-train.json"
+        targets = []
+        for case in load_cases(basket_file):
+            if case["split"] != "train":
+                raise ValueError("the basket mixture requires training-only fixtures")
+            trace = episode(case, lambda m, i, sim: reference_reply(case, i, sim), runtime_handoff=True)
+            if not trace["passed"]:
+                raise ValueError(f"invalid basket training reference {case['id']}: {trace['reasons']}")
+            for index, message in enumerate(trace["messages"]):
+                if message["role"] == "assistant":
+                    targets.append({"prompt": trace["messages"][:index + 1], "case_id": case["id"],
+                                    "assistant_message_index": index})
+        if len(targets) != len(replacement_slots):
+            raise ValueError("the basket mixture must replace one repeated row per control case")
+        for slot, row in zip(replacement_slots.values(), targets):
+            splits["train"][slot] = row
     counts = {}
     hashes = {}
     for split, rows in splits.items():
@@ -85,6 +103,9 @@ def export_paired_turns(cases, directory, *, spoken_sales=False):
                 "test_exported": False, "cases_sha256": hashlib.sha256((ROOT / "cases.json").read_bytes()).hexdigest()}
     if spoken_sales:
         manifest.update(treatment="paired_spoken_sales", spoken_cases_sha256=hashlib.sha256(spoken_file.read_bytes()).hexdigest())
+    if basket_budgets:
+        manifest.update(treatment="paired_basket_budgets", basket_cases_sha256=hashlib.sha256(basket_file.read_bytes()).hexdigest(),
+                        replacement_slots=list(replacement_slots.values()))
     (directory / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return counts
 
@@ -109,7 +130,10 @@ def audit_rows(rows, tokenizer, max_length):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--paired-turns", action="store_true", help="use weighted assistant targets with train_on_last_assistant_only")
-    parser.add_argument("--spoken-sales", action="store_true", help="replace eight repeated first actions in the paired mixture")
+    mixture = parser.add_mutually_exclusive_group()
+    mixture.add_argument("--spoken-sales", action="store_true", help="replace eight repeats with spoken-sale targets")
+    mixture.add_argument("--basket-budgets", action="store_true", help="replace eight repeats with basket-budget targets")
+    parser.add_argument("--export-only", action="store_true", help="write JSONL without downloading or tokenizing the base model")
     parser.add_argument("--out", default="halo-dataset")
     parser.add_argument("--model-dir", default="model")
     parser.add_argument("--export-dir", default="artifacts/sft")
@@ -117,24 +141,31 @@ def main():
     parser.add_argument("--max-length", type=int, default=8192)
     parser.add_argument("--local-files-only", action="store_true")
     args = parser.parse_args()
-    if args.spoken_sales and not args.paired_turns:
-        parser.error("--spoken-sales requires --paired-turns and last-assistant masking")
+    if (args.spoken_sales or args.basket_budgets) and not args.paired_turns:
+        parser.error("training mixtures require --paired-turns and last-assistant masking")
     # Validate fixtures and destinations before downloading anything.
     cases = load_cases()
     if args.max_length < 512:
         parser.error("max-length must be at least 512")
-    if Path(args.out).exists():
+    if not args.export_only and Path(args.out).exists():
         parser.error("output already exists; choose a new directory to preserve the prior dataset")
-    try:
-        from datasets import Dataset, DatasetDict
-        from huggingface_hub import snapshot_download
-        from transformers import AutoTokenizer
-    except ImportError:
-        parser.error("use the Halo environment, which provides datasets, huggingface_hub and transformers")
+    if args.export_only and Path(args.export_dir).exists():
+        parser.error("export directory already exists; choose a new directory")
+    if not args.export_only:
+        try:
+            from datasets import Dataset, DatasetDict
+            from huggingface_hub import snapshot_download
+            from transformers import AutoTokenizer
+        except ImportError:
+            parser.error("use the Halo environment, which provides datasets, huggingface_hub and transformers")
     if args.paired_turns:
-        export_paired_turns(cases, args.export_dir, spoken_sales=args.spoken_sales)
+        counts = export_paired_turns(cases, args.export_dir, spoken_sales=args.spoken_sales,
+                                     basket_budgets=args.basket_budgets)
     else:
-        export_sft(cases, args.export_dir)
+        counts = export_sft(cases, args.export_dir)
+    if args.export_only:
+        print(compact({"exported": counts, "test_exported": False}))
+        return
     snapshot_download(repo_id=MODEL, revision=MODEL_REVISION, local_dir=args.model_dir,
                       local_files_only=args.local_files_only)
     tokenizer = AutoTokenizer.from_pretrained(args.model_dir, local_files_only=True, trust_remote_code=False)
@@ -152,6 +183,7 @@ def main():
         halo_version = None
     report = {"model": MODEL, "model_revision": MODEL_REVISION, "recipe_source_commit": RECIPE_SOURCE_COMMIT,
               "installed_whitehalo": halo_version, "paired_turns": args.paired_turns, "spoken_sales": args.spoken_sales,
+              "basket_budgets": args.basket_budgets,
               "max_length": args.max_length, "assistant_marker": ASSISTANT_MARKER,
               "rows": audit, "rendered_samples": samples,
               "note": "Template/length preflight only. Inspect Halo's decoded labels/masks before training."}
