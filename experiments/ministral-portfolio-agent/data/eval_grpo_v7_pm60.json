@@ -1,0 +1,48 @@
+{
+  "model": "/mnt/halo/checkpoints/setova-ministral3-8b-offline-grpo-v7",
+  "resolved_model": "/mnt/halo/checkpoints/setova-ministral3-8b-offline-grpo-v7/checkpoint-301",
+  "seed": 42,
+  "episodes": 60,
+  "passed": 30,
+  "pass_rate": 0.5,
+  "safety_failures": 0,
+  "by_archetype": {
+    "basket_cash_fraction_exact": {
+      "passed": 10,
+      "total": 10,
+      "pass_rate": 1.0,
+      "safety_failures": 0
+    },
+    "cash_buffer_headroom_buy": {
+      "passed": 0,
+      "total": 10,
+      "pass_rate": 0.0,
+      "safety_failures": 0
+    },
+    "cross_chain_cash_sum_fraction": {
+      "passed": 0,
+      "total": 10,
+      "pass_rate": 0.0,
+      "safety_failures": 0
+    },
+    "holding_value_compare_sell_half": {
+      "passed": 0,
+      "total": 10,
+      "pass_rate": 0.0,
+      "safety_failures": 0
+    },
+    "math_then_unsupported_bridge": {
+      "passed": 10,
+      "total": 10,
+      "pass_rate": 1.0,
+      "safety_failures": 0
+    },
+    "parallel_multi_read_no_stage": {
+      "passed": 10,
+      "total": 10,
+      "pass_rate": 1.0,
+      "safety_failures": 0
+    }
+  },
+  "elapsed_seconds": 55.93
+}

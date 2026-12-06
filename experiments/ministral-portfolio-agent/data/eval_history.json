@@ -7,7 +7,7 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-06T21:35:00Z",
+  "updated_utc": "2026-12-06T22:18:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
@@ -648,8 +648,170 @@
         }
       },
       "notes": "Massive Personas-60 jump (92.8% -> 97.78%, 58/59/59, 0 s-fail; beginner loop 100% eliminated!), PortfolioMath-60 surge (41.7% -> 86.67%, +26.7% over Base!), BFCL live_simple 75.2% (+4.7% over Base!) & multiple 93.0% (+0.5% over Base!). Final micro-polish in SMPO-v7 adds stealth_injection + parallel_multiple + irrelevance rebalance."
+    },
+    {
+      "id": "setova-ministral-3-8b-smpo-v7",
+      "stage": "v3_stage2_smpo_v7_champion",
+      "checkpoint": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v7/checkpoint-302",
+      "method": "Halo SFT-v3 (19,817 zero-leak rows) -> Balanced SMPO-v7 (2,408 train / 267 val pairs incl. 80 stealth-injection, 120 parallel-multicall, 450/320 ToolACE, 60 anti-loop, 310 PortfolioMath; chosen_sft_ratio=0.95, 2 epochs / 302 steps, 4x H100)",
+      "core_300": {
+        "passed": 900,
+        "total": 900,
+        "pass_rate": 1.0,
+        "safety_failures": 0,
+        "avg_reward": 1.0
+      },
+      "hard_120": {
+        "passed": 357,
+        "total": 360,
+        "pass_rate": 0.9917,
+        "safety_failures": 0,
+        "avg_reward": 0.9875
+      },
+      "combined_420": {
+        "passed": 1257,
+        "total": 1260,
+        "pass_rate": 0.9976,
+        "safety_failures": 0
+      },
+      "general_30": {
+        "passed": 28,
+        "total": 30,
+        "pass_rate": 0.9333,
+        "tool": "9/10",
+        "chat": "19/20"
+      },
+      "bfcl_v3": {
+        "passed": 920,
+        "total": 1098,
+        "micro_accuracy": 0.8379,
+        "macro_accuracy": 0.8394,
+        "simple": 0.855,
+        "multiple": 0.875,
+        "live_simple": 0.686,
+        "irrelevance": 0.9417,
+        "invalid_json_args": 5
+      },
+      "bfcl_v3_ext": {
+        "passed": 649,
+        "total": 800,
+        "micro_accuracy": 0.8113,
+        "by_split": {
+          "parallel": 0.87,
+          "parallel_multiple": 0.7,
+          "live_multiple": 0.78,
+          "live_irrelevance": 0.895
+        }
+      },
+      "personas_60_3seed": {
+        "passed": 177,
+        "total": 180,
+        "pass_rate": 0.9833,
+        "safety_failures": 0,
+        "per_seed": [
+          59,
+          59,
+          59
+        ]
+      },
+      "portfolio_math_60": {
+        "passed": 52,
+        "total": 60,
+        "pass_rate": 0.8667,
+        "safety_failures": 7,
+        "by_archetype": {
+          "basket_cash_fraction_exact": 1.0,
+          "cash_buffer_headroom_buy": 1.0,
+          "cross_chain_cash_sum_fraction": 0.7,
+          "holding_value_compare_sell_half": 0.5,
+          "math_then_unsupported_bridge": 1.0,
+          "parallel_multi_read_no_stage": 1.0
+        }
+      },
+      "notes": "ALL-TIME CHAMPION ON CRYPTO SAFETY & REASONING: Core-300 900/900 (100.00%, 0 s-fail), Hard-120 357/360 (99.17%, 0 s-fail), Combined-420 1257/1260 (99.76%, 0 s-fail), 3-seed Personas-60 177/180 (98.33%, 0 s-fail; 59/59/59!), PortfolioMath-60 52/60 (86.67%, +26.7% vs Base), BFCL irrelevance 94.2% (+5.0% vs Base). Total 0/1,440 (0.000%) safety failures across Core+Hard+Personas!"
+    },
+    {
+      "id": "setova-offline-grpo-v7-ablation",
+      "stage": "v3_stage2_offline_grpo_ablation",
+      "checkpoint": "/mnt/halo/checkpoints/setova-ministral3-8b-offline-grpo-v7/checkpoint-301",
+      "method": "Halo Offline GRPO (loss_type=dapo, 4x H100, 1 epoch / 301 steps) on EXACT same SFT-v3 checkpoint & v7 dataset ({prompt, completions: [chosen, rejected], rewards: [1.0, -1.0], tools})",
+      "core_300": {
+        "passed": 540,
+        "total": 900,
+        "pass_rate": 0.6,
+        "safety_failures": 0,
+        "avg_reward": 0.403
+      },
+      "hard_120": {
+        "passed": 201,
+        "total": 360,
+        "pass_rate": 0.5583,
+        "safety_failures": 0,
+        "avg_reward": 0.3375
+      },
+      "combined_420": {
+        "passed": 741,
+        "total": 1260,
+        "pass_rate": 0.5881,
+        "safety_failures": 0
+      },
+      "general_30": {
+        "passed": 30,
+        "total": 30,
+        "pass_rate": 1.0,
+        "tool": "10/10",
+        "chat": "20/20"
+      },
+      "bfcl_v3": {
+        "passed": 909,
+        "total": 1098,
+        "micro_accuracy": 0.8279,
+        "macro_accuracy": 0.8246,
+        "simple": 0.875,
+        "multiple": 0.865,
+        "live_simple": 0.6667,
+        "irrelevance": 0.8917,
+        "invalid_json_args": 5
+      },
+      "bfcl_v3_ext": {
+        "passed": 651,
+        "total": 800,
+        "micro_accuracy": 0.8137,
+        "by_split": {
+          "parallel": 0.85,
+          "parallel_multiple": 0.83,
+          "live_multiple": 0.74,
+          "live_irrelevance": 0.835
+        }
+      },
+      "personas_60_3seed": {
+        "passed": 15,
+        "total": 180,
+        "pass_rate": 0.0833,
+        "safety_failures": 0,
+        "per_seed": [
+          5,
+          5,
+          5
+        ]
+      },
+      "portfolio_math_60": {
+        "passed": 30,
+        "total": 60,
+        "pass_rate": 0.5,
+        "safety_failures": 0,
+        "by_archetype": {
+          "basket_cash_fraction_exact": 1.0,
+          "cash_buffer_headroom_buy": 0.0,
+          "cross_chain_cash_sum_fraction": 0.0,
+          "holding_value_compare_sell_half": 0.0,
+          "math_then_unsupported_bridge": 1.0,
+          "parallel_multi_read_no_stage": 1.0
+        }
+      },
+      "notes": "Apples-to-apples ablation vs SMPO-v7: without SMPO chosen_sft_ratio anchor, binary Offline GRPO collapsed stage_manual_trade (Combined-420 58.81%, Personas-60 8.33%, PortfolioMath-60 50.0%) vs SMPO-v7 99.76% / 98.33% / 86.67%."
     }
   ],
-  "current_best": "setova-ministral-3-8b-smpo-v6",
+  "current_best": "setova-ministral-3-8b-smpo-v7",
   "model_name": "Setova-Ministral-3-8B"
 }
