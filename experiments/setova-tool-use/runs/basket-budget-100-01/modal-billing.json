@@ -1,0 +1,18 @@
+{
+  "app": "setova-halo-qwen-candidate",
+  "queried_at": "2026-12-06T01:38:10.559507+00:00",
+  "items": [
+    {
+      "description": "setova-halo-qwen-candidate",
+      "interval": "2026-12-06T01:00:00Z",
+      "cost_usd": "0.96482723",
+      "resources": {
+        "Memory": "0.05134440",
+        "CPU": "0.03929862",
+        "H100": "0.86041980",
+        "Network Egress": "0.01376441"
+      }
+    }
+  ],
+  "total_usd": "0.96482723"
+}

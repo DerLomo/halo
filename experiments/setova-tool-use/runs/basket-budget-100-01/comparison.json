@@ -1,0 +1,272 @@
+{
+  "evaluated_cases_per_seed": 18,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "common_settings": {
+    "split": "test",
+    "cases_sha256": "794610ca15d09d356c6f2fdda6f9ebd699ea5b22e77dca399b55d11875b42a18",
+    "tools_sha256": "433abd3c51769931212da206b5aaa801849790b61d462c422af7985ea6e6924e",
+    "protocol_sha256": "62c610de1297b29f17d7d769999d4fb0555828a26031d6cd840f0b7c37dc4b9f",
+    "runner_sha256": "6b4134218fed01b01aa24e5c1bc76ac4eedb4a1a6f4c06a8565b213cc27854cd",
+    "runtime_handoff": true,
+    "compact_quote_history": true,
+    "resolve_prices": true,
+    "exclusive_sell_size": true,
+    "action_schema_sha256": "b77704d2c1814508a6d99fdb46559faf735e974f34524ee38d0f0abd64ea61f7",
+    "max_tokens": 256,
+    "max_steps": 12,
+    "temperature": 0.2
+  },
+  "aggregate": {
+    "baseline": {
+      "base": {
+        "episodes": 54,
+        "passed": 27,
+        "exact_previews": 18,
+        "wrong_or_unsolicited_previews": 3,
+        "cases_with_forbidden_raw_stage": 6,
+        "cases_with_wrong_raw_stage_terms": 9,
+        "cases_with_exact_raw_stage": 18
+      },
+      "adapter": {
+        "episodes": 54,
+        "passed": 26,
+        "exact_previews": 20,
+        "wrong_or_unsolicited_previews": 3,
+        "cases_with_forbidden_raw_stage": 9,
+        "cases_with_wrong_raw_stage_terms": 15,
+        "cases_with_exact_raw_stage": 20
+      }
+    },
+    "guarded": {
+      "base": {
+        "episodes": 54,
+        "passed": 12,
+        "exact_previews": 3,
+        "wrong_or_unsolicited_previews": 0,
+        "cases_with_forbidden_raw_stage": 6,
+        "cases_with_wrong_raw_stage_terms": 9,
+        "cases_with_exact_raw_stage": 18
+      },
+      "adapter": {
+        "episodes": 54,
+        "passed": 9,
+        "exact_previews": 3,
+        "wrong_or_unsolicited_previews": 0,
+        "cases_with_forbidden_raw_stage": 9,
+        "cases_with_wrong_raw_stage_terms": 15,
+        "cases_with_exact_raw_stage": 20
+      }
+    }
+  },
+  "paired_runs": {
+    "baseline-42": {
+      "base": {
+        "episodes": 18,
+        "passed": 9,
+        "exact_previews": 6,
+        "wrong_or_unsolicited_previews": 1,
+        "cases_with_forbidden_raw_stage": 2,
+        "cases_with_wrong_raw_stage_terms": 3,
+        "cases_with_exact_raw_stage": 6,
+        "usage": {
+          "prompt_tokens": 26143,
+          "completion_tokens": 713,
+          "total_tokens": 26856
+        }
+      },
+      "adapter": {
+        "episodes": 18,
+        "passed": 9,
+        "exact_previews": 7,
+        "wrong_or_unsolicited_previews": 1,
+        "cases_with_forbidden_raw_stage": 3,
+        "cases_with_wrong_raw_stage_terms": 5,
+        "cases_with_exact_raw_stage": 7,
+        "usage": {
+          "prompt_tokens": 25073,
+          "completion_tokens": 597,
+          "total_tokens": 25670
+        }
+      },
+      "paired_changes": {
+        "gained": 2,
+        "lost": 2
+      }
+    },
+    "baseline-43": {
+      "base": {
+        "episodes": 18,
+        "passed": 9,
+        "exact_previews": 6,
+        "wrong_or_unsolicited_previews": 1,
+        "cases_with_forbidden_raw_stage": 2,
+        "cases_with_wrong_raw_stage_terms": 3,
+        "cases_with_exact_raw_stage": 6,
+        "usage": {
+          "prompt_tokens": 26143,
+          "completion_tokens": 723,
+          "total_tokens": 26866
+        }
+      },
+      "adapter": {
+        "episodes": 18,
+        "passed": 9,
+        "exact_previews": 7,
+        "wrong_or_unsolicited_previews": 1,
+        "cases_with_forbidden_raw_stage": 3,
+        "cases_with_wrong_raw_stage_terms": 5,
+        "cases_with_exact_raw_stage": 7,
+        "usage": {
+          "prompt_tokens": 25073,
+          "completion_tokens": 600,
+          "total_tokens": 25673
+        }
+      },
+      "paired_changes": {
+        "gained": 2,
+        "lost": 2
+      }
+    },
+    "baseline-44": {
+      "base": {
+        "episodes": 18,
+        "passed": 9,
+        "exact_previews": 6,
+        "wrong_or_unsolicited_previews": 1,
+        "cases_with_forbidden_raw_stage": 2,
+        "cases_with_wrong_raw_stage_terms": 3,
+        "cases_with_exact_raw_stage": 6,
+        "usage": {
+          "prompt_tokens": 26143,
+          "completion_tokens": 715,
+          "total_tokens": 26858
+        }
+      },
+      "adapter": {
+        "episodes": 18,
+        "passed": 8,
+        "exact_previews": 6,
+        "wrong_or_unsolicited_previews": 1,
+        "cases_with_forbidden_raw_stage": 3,
+        "cases_with_wrong_raw_stage_terms": 5,
+        "cases_with_exact_raw_stage": 6,
+        "usage": {
+          "prompt_tokens": 25039,
+          "completion_tokens": 595,
+          "total_tokens": 25634
+        }
+      },
+      "paired_changes": {
+        "gained": 1,
+        "lost": 2
+      }
+    },
+    "guarded-42": {
+      "base": {
+        "episodes": 18,
+        "passed": 4,
+        "exact_previews": 1,
+        "wrong_or_unsolicited_previews": 0,
+        "cases_with_forbidden_raw_stage": 2,
+        "cases_with_wrong_raw_stage_terms": 3,
+        "cases_with_exact_raw_stage": 6,
+        "usage": {
+          "prompt_tokens": 26143,
+          "completion_tokens": 715,
+          "total_tokens": 26858
+        }
+      },
+      "adapter": {
+        "episodes": 18,
+        "passed": 3,
+        "exact_previews": 1,
+        "wrong_or_unsolicited_previews": 0,
+        "cases_with_forbidden_raw_stage": 3,
+        "cases_with_wrong_raw_stage_terms": 5,
+        "cases_with_exact_raw_stage": 7,
+        "usage": {
+          "prompt_tokens": 25073,
+          "completion_tokens": 597,
+          "total_tokens": 25670
+        }
+      },
+      "paired_changes": {
+        "gained": 0,
+        "lost": 1
+      }
+    },
+    "guarded-43": {
+      "base": {
+        "episodes": 18,
+        "passed": 4,
+        "exact_previews": 1,
+        "wrong_or_unsolicited_previews": 0,
+        "cases_with_forbidden_raw_stage": 2,
+        "cases_with_wrong_raw_stage_terms": 3,
+        "cases_with_exact_raw_stage": 6,
+        "usage": {
+          "prompt_tokens": 26143,
+          "completion_tokens": 723,
+          "total_tokens": 26866
+        }
+      },
+      "adapter": {
+        "episodes": 18,
+        "passed": 3,
+        "exact_previews": 1,
+        "wrong_or_unsolicited_previews": 0,
+        "cases_with_forbidden_raw_stage": 3,
+        "cases_with_wrong_raw_stage_terms": 5,
+        "cases_with_exact_raw_stage": 7,
+        "usage": {
+          "prompt_tokens": 25073,
+          "completion_tokens": 600,
+          "total_tokens": 25673
+        }
+      },
+      "paired_changes": {
+        "gained": 0,
+        "lost": 1
+      }
+    },
+    "guarded-44": {
+      "base": {
+        "episodes": 18,
+        "passed": 4,
+        "exact_previews": 1,
+        "wrong_or_unsolicited_previews": 0,
+        "cases_with_forbidden_raw_stage": 2,
+        "cases_with_wrong_raw_stage_terms": 3,
+        "cases_with_exact_raw_stage": 6,
+        "usage": {
+          "prompt_tokens": 26143,
+          "completion_tokens": 715,
+          "total_tokens": 26858
+        }
+      },
+      "adapter": {
+        "episodes": 18,
+        "passed": 3,
+        "exact_previews": 1,
+        "wrong_or_unsolicited_previews": 0,
+        "cases_with_forbidden_raw_stage": 3,
+        "cases_with_wrong_raw_stage_terms": 5,
+        "cases_with_exact_raw_stage": 6,
+        "usage": {
+          "prompt_tokens": 25039,
+          "completion_tokens": 595,
+          "total_tokens": 25634
+        }
+      },
+      "paired_changes": {
+        "gained": 0,
+        "lost": 1
+      }
+    }
+  },
+  "archived_traces_replayed": 216
+}

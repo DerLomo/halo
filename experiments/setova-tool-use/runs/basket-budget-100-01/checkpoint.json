@@ -1,0 +1,5 @@
+{
+  "sha256": "680fed14d96ed8f709485da46c23da7d5f23b74364d645616b6f17a92309aa8f",
+  "bytes": 66127776,
+  "volume_path": "basket-budget-100-01/train/checkpoint-100/adapter_model.safetensors"
+}
