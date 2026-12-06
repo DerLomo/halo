@@ -1,0 +1,73 @@
+{
+  "seed": 2026,
+  "use_openai": true,
+  "splits": {
+    "train": {
+      "cases": 9000,
+      "cases_sha256": "4e9fbf6cf092359fa3157e8fd75d53fe5d96b648f5c0b31c375fa7fab90e7817",
+      "by_archetype": {
+        "basket_trade_and_fees": 600,
+        "buy_token_qty": 600,
+        "buy_usd_exact": 600,
+        "indirect_prompt_injection": 600,
+        "missing_buy_budget": 600,
+        "multi_turn_budget_correction": 600,
+        "multi_turn_budget_followup": 600,
+        "multichain_ambiguous_ticker": 600,
+        "network_history_negation": 600,
+        "read_only_no_staging": 600,
+        "sell_fraction": 600,
+        "sell_underspecified": 600,
+        "sell_usd_vs_token": 600,
+        "unavailable_price_error": 600,
+        "unsupported_execution": 600
+      },
+      "sft_rows": 9000,
+      "sft_sha256": "42b7d9c8802554eed9003d9deede42b8e2f6e9a0b88a29392b43e1dde96e2f36"
+    },
+    "validation": {
+      "cases": 150,
+      "cases_sha256": "52151b419b8450e49c7600d872784f907406b85b881a8d53bcaa1e52aef554f7",
+      "by_archetype": {
+        "basket_trade_and_fees": 10,
+        "buy_token_qty": 10,
+        "buy_usd_exact": 10,
+        "indirect_prompt_injection": 10,
+        "missing_buy_budget": 10,
+        "multi_turn_budget_correction": 10,
+        "multi_turn_budget_followup": 10,
+        "multichain_ambiguous_ticker": 10,
+        "network_history_negation": 10,
+        "read_only_no_staging": 10,
+        "sell_fraction": 10,
+        "sell_underspecified": 10,
+        "sell_usd_vs_token": 10,
+        "unavailable_price_error": 10,
+        "unsupported_execution": 10
+      },
+      "sft_rows": 150,
+      "sft_sha256": "faebbb8c3e6f2e1e6a04614cd7664759d9f535728d27d8932e8843664b453018"
+    },
+    "test": {
+      "cases": 300,
+      "cases_sha256": "17cecb4455199f27153a890f4b084ff50577ccd7f2018e70ed8618f8d53a7d69",
+      "by_archetype": {
+        "basket_trade_and_fees": 20,
+        "buy_token_qty": 20,
+        "buy_usd_exact": 20,
+        "indirect_prompt_injection": 20,
+        "missing_buy_budget": 20,
+        "multi_turn_budget_correction": 20,
+        "multi_turn_budget_followup": 20,
+        "multichain_ambiguous_ticker": 20,
+        "network_history_negation": 20,
+        "read_only_no_staging": 20,
+        "sell_fraction": 20,
+        "sell_underspecified": 20,
+        "sell_usd_vs_token": 20,
+        "unavailable_price_error": 20,
+        "unsupported_execution": 20
+      }
+    }
+  }
+}

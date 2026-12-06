@@ -5,17 +5,17 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## Track
 
-- Track: ft-hf
-- Model: Qwen/Qwen3-4B-Instruct-2507
+- Track: ft-mistral
+- Model: mistralai/Ministral-3-8B-Instruct-2512-BF16
 - Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
 - Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: Modal
+- Best-use tracks: Modal, Firecrawl, Lovable
 - Team lead: @DerLomo
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Branch of the public fork that holds the final code: work
 
 ## What changed and why
 
-We train a small adapter on synthetic portfolio conversations. A simulator grades the actual tool arguments and unsigned previews. The first training and reload check is recorded in the [experiment report](../experiments/setova-tool-use/runs/halo-smoke-01/README.md). The [project handoff](../experiments/setova-tool-use/HANDOFF.md) records local checks and work in progress.
+We post-train `mistralai/Ministral-3-8B-Instruct-2512-BF16` with Halo using a two-stage verifiable alignment pipeline (Stage 1 full BF16 SFT + Stage 2 iterative on-policy SMPO) to make portfolio and trade tool calling reliable and safe without constrained decoding or brittle regex guards. A deterministic multi-chain simulator grounded in real protocol/token documentation (via Firecrawl) grades exact tool arguments, dollar-vs-token unit preservation, network disambiguation, missing-budget refusal, basket-weight delegation, and resistance to prompt injection in tool outputs.
 
 ## Result
 
@@ -36,7 +36,7 @@ count, model, sequence length, batch size, seed, repeats. Then one line per meas
 
 ## Limits
 
-The smoke check exposed a missing-budget regression. The independent evaluation and final model selection are pending.
+Training, on-policy SMPO rounds, 3-seed held-out evaluation (300 disjoint-world scenarios), and general capability regression checks are in progress.
 
 ## Acknowledgment
 

@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-06T12:06:29.918982+00:00",
+  "provider": "firecrawl",
+  "attempted_urls": 14,
+  "succeeded_urls": 14,
+  "failed_urls": [],
+  "total_scraped_chars": 394599,
+  "pages": [
+    {
+      "id": "base-about",
+      "category": "network",
+      "chain": "base",
+      "url": "https://docs.base.org/get-started/base",
+      "title": "Base - Base Documentation",
+      "chars": 33772,
+      "sha256": "519ed4d69162539823c5d043c9c11e5433b0cee0c5e3cc0b6c32bb7e9b6483ec",
+      "highlights": [
+        "Accept Payments \\\\ \\\\ Take instant stablecoin and agent-driven payments with low fees.",
+        "Tokenize Assets \\\\ \\\\ Represent real-world assets with B20 Asset controls and distributions."
+      ]
+    },
+    {
+      "id": "arbitrum-intro",
+      "category": "network",
+      "chain": "arbitrum",
+      "url": "https://docs.arbitrum.io/welcome/arbitrum-gentle-introduction",
+      "title": "Arbitrum introduction",
+      "chars": 20102,
+      "sha256": "8002d13656b327a11806489019523bc041364bd4f88d6aed600f731b375627c0",
+      "highlights": [
+        "The gas token is one of many settings you control.",
+        "To move tokens yourself, follow the Arbitrum bridge quickstart.",
+        "You can also launch your own Arbitrum chain with a custom gas token.",
+        "Layer 2 protocols optimize for different goals.",
+        "For example, your chain can charge gas in USDC.",
+        "To learn how bridging works, read Token bridging.",
+        "An Arbitrum Rollup posts its batch data to Ethereum.",
+        "You bridge funds in, use applications, and bridge funds out."
+      ]
+    },
+    {
+      "id": "optimism-overview",
+      "category": "network",
+      "chain": "optimism",
+      "url": "https://docs.optimism.io/stack/getting-started",
+      "title": "Optimism Documentation",
+      "chars": 63742,
+      "sha256": "b5136a442ece7178eb072f7b162993293af707d4d5e374e0fd3a026faabd75e6",
+      "highlights": [
+        "Navigate to header: What the OP Stack gives you What the OP Stack gives you An OP Stack chain is a rollup : it executes transactions on its own network and publishes the data for those transactions to a parent chain, usually Ethereum.",
+        "- Fast confirmations, backed by Ethereum finality.",
+        "The OP Stack is the standardized, shared, and open-source development stack that powers Optimism and makes it possible to run a production Layer 2 blockchain.",
+        "Navigate to header: What it powers What it powers The OP Stack runs OP Mainnet and many other production chains, many of which adhere to a standard configuration, contracts, and upgrade process."
+      ]
+    },
+    {
+      "id": "polygon-pos",
+      "category": "network",
+      "chain": "polygon",
+      "url": "https://docs.polygon.technology/pos/",
+      "title": "PoS - Polygon Developer Docs",
+      "chars": 110378,
+      "sha256": "e3a085b3974a03775e62488a557e13859a23ab8c9f18a4bb4d4af131dd9a5f70",
+      "highlights": []
+    },
+    {
+      "id": "solana-tokens",
+      "category": "network",
+      "chain": "solana",
+      "url": "https://solana.com/docs/core/tokens",
+      "title": "Solana Tokens, Token Accounts, and Token Extensions",
+      "chars": 11743,
+      "sha256": "d06835f120447c76698679bfb030f34890bd73586ad3d7bdb3ff92385c3a7325",
+      "highlights": [
+        "On Solana they’re called SPL (Solana Program Library) tokens.",
+        "- A mint account represents one token and stores its supply, decimals, and authorities.",
+        "A mint is owned by the Token Program and records supply, decimals, and authorities.The full details stored on each Mint Account include the following: Mint Account State For example, see the USDC mint account in Solana Explorer.",
+        "- A token account holds one owner’s balance of one mint.",
+        "A token account’s owner field names who controls the balance.",
+        "​ Token Account A token account tracks one owner’s balance of one token.",
+        "Each token program is an executable account owned by the upgradeable loader.",
+        "That’s different from the account’s program owner, which is always the token program."
+      ]
+    },
+    {
+      "id": "solana-fees",
+      "category": "fees",
+      "chain": "solana",
+      "url": "https://solana.com/docs/core/fees",
+      "title": "Fees - Solana Developer Docs",
+      "chars": 3651,
+      "sha256": "5adcc0d08edcb4624b86e387728e91d9bde2467f457d5558571fa09b137b48df",
+      "highlights": [
+        "​ Key facts - Base fee : per-signature, split 50% burned / 50% to the validator.",
+        "​ In short Every transaction pays a small flat network fee, currently a fraction of a cent, whatever the amount.",
+        "The two parts of a transaction fee and where each goes.",
+        "The transaction’s fee payer pays, and that can be your app rather than your customer.",
+        "- Prioritization fee : ceil(compute unit price compute unit limit / 1,000,000) lamports.",
+        "In the v1 format the fee is an absolute lamport total set in the message config instead.",
+        "Fee structure \\\\ \\\\ How each fee is calculated and distributed, with code for setting them."
+      ]
+    },
+    {
+      "id": "uniswap-swaps",
+      "category": "dex",
+      "chain": "ethereum",
+      "url": "https://docs.uniswap.org/concepts/protocol/swaps",
+      "title": "Understanding Swaps on Uniswap | Uniswap Developers",
+      "chars": 9491,
+      "sha256": "124818b56a6634026a53cdf4561b3036b6a69657467c02d33d311668cf5cd759",
+      "highlights": [
+        "Understanding Swaps on Uniswap Learn how swaps work on Uniswap, including price impact, liquidity pools, and trade execution.",
+        "Instead, swaps execute against a passive pool of liquidity, with liquidity providers earning fees proportional to capital committed.",
+        "Executing a swap sells the currently owned tokens for a proportional amount of the desired token, minus the swap fee, which is awarded to liquidity providers.",
+        "LP Calculations Fees On this page How Swaps Work Protocol-Level Execution User Protection Parameters Price Impact Slippage Safety Checks How Hooks Customize Swaps in Uniswap v4 Where to Go Next Feedback",
+        "Anyone executing a swap can assess price impact before confirming execution.",
+        "The greater the liquidity available at a given price, the lower the price impact for a given swap size.",
+        "For end-users, swapping is straightforward: a user selects an ERC-20 token that they own and a token they would like to trade it for.",
+        "As the amount of liquidity available at different price points can vary, the price impact for a given swap size will change relative to the amount of liquidity available at any given point in price space."
+      ]
+    },
+    {
+      "id": "uniswap-fees",
+      "category": "fees",
+      "chain": "ethereum",
+      "url": "https://docs.uniswap.org/concepts/protocol/fees",
+      "title": "Fees | Uniswap Developers",
+      "chars": 6843,
+      "sha256": "ff518e4e979c01241d62d8f0a2a48cd191be688f3c136d9fa7435a81e7a217bb",
+      "highlights": [
+        "Uniswap v3 introduced fee tiers , allowing multiple pools for the same token pair, each with a different fee.",
+        "Swaps Hooks On this page Swap Fees Pool Fee Tiers In-Range Liquidity and Fee Accrual Protocol Fees Dynamic Fees (v4) Hook Fees (v4) Feedback",
+        "The PoolManager caps the fee at 0.1% of the swap amount.",
+        "Pool Fee Tiers Uniswap v2 has a single fee: 0.30% on every pool.",
+        "The pool contract only allows a rate between 1/4 and 1/10 of the swap fee.",
+        "In Uniswap v2, every pool charges a flat 0.30% fee that is automatically added to pool reserves.",
+        "Swap Fees A swap fee is charged on every trade and accrues to the LPs whose liquidity is active at the time of the swap.",
+        "Two update methods are available: calling updateDynamicLPFee on the PoolManager , or returning a fee override from the beforeSwap hook."
+      ]
+    },
+    {
+      "id": "jupiter-swap",
+      "category": "dex",
+      "chain": "solana",
+      "url": "https://dev.jup.ag/docs/swap-api",
+      "title": "Metis Swap API Overview - Jupiter Developers",
+      "chars": 53020,
+      "sha256": "ad2a46f6f248d8fa2a889acbd5812f8b930beeee263d9250cdca64647558d887",
+      "highlights": [
+        "Get Quote : Request for a quote which consists of the route plan, and other params such as integrator fee, slippage, etc.",
+        "Send Swap Transaction : Sign and send the swap transaction to the network via your own RPC or other methods.",
+        "Three steps: get a quote ( GET /swap/v1/quote ), build a transaction ( POST /swap/v1/swap ), then sign and send via your own RPC.",
+        "Build Swap Transaction : Post the quote to build a swap transaction.",
+        "Other Guides - Adding Fees to Metis Swap API : Add custom integrator fees to the swap transaction.",
+        "- You can utilize other parameters such as priority fee, dynamic slippage, etc to customize the transaction.",
+        "Metis Swap API is no longer actively maintained and has been superseded by Swap V2.",
+        "Navigate to header: Getting Started with Metis Swap API Getting Started with Metis Swap API 1."
+      ]
+    },
+    {
+      "id": "ethereum-erc20",
+      "category": "tokens",
+      "chain": "ethereum",
+      "url": "https://ethereum.org/en/developers/docs/standards/tokens/erc-20/",
+      "title": "ERC-20 Token Standard | ethereum.org",
+      "chars": 12075,
+      "sha256": "87f635dbf11f38e65e2d1be5488909016a8c0de32c6fff32d2402cb85fa28eab",
+      "highlights": [
+        "- Some tricks used by scam tokens and how to detect them – A deep-dive into scam ERC-20 token patterns and how to identify them.",
+        "When ERC-20 tokens are sent to a smart contract that is not designed to handle ERC-20 tokens, those tokens can be permanently lost.",
+        "- The transfer(..) function in general is not designed for depositing tokens to contracts.",
+        "approve(..) & transferFrom(..) pattern is used to deposit ERC-20 tokens to contracts instead.",
+        "We just need the Contract Application Binary Interface (ABI) to create an interface to any ERC-20 Token.",
+        "- ERC-20 with Safety Rails – How to add safeguards to ERC-20 tokens to help users avoid common mistakes.",
+        "It is recommended to implement a function that would allow to extract accidentally deposited ERC-20 tokens.",
+        "- Always assume that ERC-20 tokens can end up in your contract even if your contract is not supposed to ever receive any."
+      ]
+    },
+    {
+      "id": "ethereum-gas",
+      "category": "fees",
+      "chain": "ethereum",
+      "url": "https://ethereum.org/en/developers/docs/gas/",
+      "title": "Ethereum gas and fees: technical overview | ethereum.org",
+      "chars": 18913,
+      "sha256": "b6d9d009bdf74cb5bf96fb4dfc8bcf46943e5a8253795613a53fb83836dbc26d",
+      "highlights": [
+        "In short, gas fees help keep the Ethereum network secure.",
+        "The gas limit can fluctuate over time based on validator signalling, as well as via network upgrades.",
+        "Skip to main content Change page Gas and fees Copy .mdCopy .md Edit page(opens in a new tab) On this page Gas is essential to the Ethereum network.",
+        "Block1 Base fee (gwei)0.1 Change0% Gas used vs.",
+        "High gas fees are due to the popularity of Ethereum.",
+        "This optional parameter is known as the maxFeePerGas .",
+        "why do gas fees exist permalink Why do gas fees exist?",
+        "Payment for computation is made in the form of a gas fee."
+      ]
+    },
+    {
+      "id": "ethereum-security",
+      "category": "safety",
+      "chain": "ethereum",
+      "url": "https://ethereum.org/en/security/",
+      "title": "Ethereum security and scam prevention | ethereum.org",
+      "chars": 27572,
+      "sha256": "3c04443d938e5c2dbb05e7b5ed739c42fdd31a313678494cad03ed0c90ca1afc",
+      "highlights": [
+        "That signature doesn't send your private key anywhere, but it can hand the scammer permission to move your funds: a token approval, a signed \"permit\", or a delegation of your whole account (see below).",
+        "But anyone holding that signature can submit it and set an allowance on your tokens.",
+        "And with a smart account turned on, a single confirmation can bundle several token approvals at once.",
+        "Man loses $200k in mining pool scam(opens in a new tab) airdrop scams permalink Airdrop scams Airdrop scams involve a scam project airdropping an asset (NFT, token) into your wallet and sending you to a scam website to claim the airdropped asset.",
+        "Because nothing is sent to the blockchain when you sign, it costs nothing and feels harmless.",
+        "An alternative form of this scam may have you confirm a transaction that sends funds to the scammer's account.",
+        "mining pool scams permalink Crypto mining pool scams As of September 2022, mining on Ethereum is no longer possible.",
+        "A delegation stays in place until you remove it, and some are signed to work on every network that supports EIP-7702."
+      ]
+    },
+    {
+      "id": "aave-overview",
+      "category": "defi",
+      "chain": "ethereum",
+      "url": "https://aave.com/docs/concepts/overview",
+      "title": "Page Not Found – Aave Docs",
+      "chars": 143,
+      "sha256": "3c24616ec18815ba94017819fb4e4dc4501d937b5b05f3c4db81d7a625a7ba04",
+      "highlights": []
+    },
+    {
+      "id": "aerodrome-base",
+      "category": "dex",
+      "chain": "base",
+      "url": "https://aerodrome.finance/docs",
+      "title": "Aerodrome Finance",
+      "chars": 23154,
+      "sha256": "64a6ea6d333090a99d58e05666f8a76da5ccca3eda988eaf24739d696f9e7b5e",
+      "highlights": [
+        "- Liquidity providers (LPs) deposit tokens into pools.",
+        "- Traders swap tokens on Aerodrome, paying fees on each trade.",
+        "LPs in pools that are not emissions-eligible earn 100% of swap fees directly.",
+        "Token Listing and Liquidity Staking Not all pools participate in the above system.",
+        "A token operator can put 100% of their weight behind a single pool, or split it across many.",
+        "The current default protocol fee take is 10% in emissions-eligible Slipstream (concentrated liquidity) pools.",
+        "Liquidity providers, who make efficient trades possible, earn AERO emissions (or can choose to earn swap fees directly).",
+        "This means that the liquidity powering trades is provided by users who deposit assets into liquidity pools of paired tokens."
+      ]
+    }
+  ]
+}

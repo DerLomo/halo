@@ -1,0 +1,192 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "query_wallet_state",
+      "description": "Read the user's current portfolio holdings and available USD cash balances across supported networks.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "network": {
+            "type": "string",
+            "enum": ["ethereum", "base", "arbitrum", "optimism", "polygon", "solana"],
+            "description": "Optional network filter. Omit to read balances across all networks."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "find_token",
+      "description": "Search the token registry by symbol or name to see supported networks and listings. If multiple networks match and the user did not specify one, ask the user to choose.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Token ticker symbol or name to look up."
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "query_token_price",
+      "description": "Fetch the current USD price for a token on a specific network. Never invent a price if unavailable.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token ticker symbol."
+          },
+          "network": {
+            "type": "string",
+            "enum": ["ethereum", "base", "arbitrum", "optimism", "polygon", "solana"],
+            "description": "Network to quote the token on. Optional only if the token has a single unambiguous listing."
+          }
+        },
+        "required": ["token"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "query_sets",
+      "description": "Inspect stored portfolio baskets (sets) and their exact leg weights and network. Never invent or modify stored weights.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "string",
+            "description": "Optional basket name or slug. Omit to list all available sets."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "ask_user_amount",
+      "description": "Ask the user for a missing numeric buy amount or basket dollar budget. Never guess or invent an amount.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "Clear, concise question asking the user for the missing amount."
+          },
+          "unit": {
+            "type": "string",
+            "enum": ["usd", "token"],
+            "description": "Expected unit for the requested amount."
+          }
+        },
+        "required": ["question", "unit"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "ask_user_choice",
+      "description": "Ask one necessary clarification with 2 to 4 concrete options grounded in tool results (for example, selecting a network for a multi-chain token or disambiguating assets).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "Clear clarification question."
+          },
+          "options": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {"type": "string"},
+                "prompt": {"type": "string"}
+              },
+              "required": ["label", "prompt"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["question", "options"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "stage_manual_trade",
+      "description": "Prepare ONE unsigned single-asset buy or sell review preview. Never signs or executes. Preserve dollars (usd) vs token quantity (token) exactly. For all/half sells set sell_fraction and omit amount/amount_unit. For generic or underspecified sells omit token_symbol and/or size so the tool returns a chooser. Buys always require an explicit user-provided amount and amount_unit.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": ["buy", "sell"]
+          },
+          "token_symbol": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "enum": ["ethereum", "base", "arbitrum", "optimism", "polygon", "solana"]
+          },
+          "amount": {
+            "type": "string",
+            "description": "Positive bare decimal string without currency symbols or commas (e.g. '25' or '0.05')."
+          },
+          "amount_unit": {
+            "type": "string",
+            "enum": ["usd", "token"]
+          },
+          "sell_fraction": {
+            "type": "string",
+            "enum": ["all", "half"]
+          }
+        },
+        "required": ["side"],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "stage_basket_trade",
+      "description": "Prepare ONE unsigned basket (set) buy review preview using stored set weights. Pass the stored set name and an explicit user-provided bare USD total; the tool computes exact leg allocations and 0.5% fees (minimum $0.20 per leg). Never guess a budget and never execute.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "string",
+            "description": "Stored basket set name."
+          },
+          "total_usd": {
+            "type": "string",
+            "description": "Explicit user-provided positive USD dollar total as a bare decimal string (e.g. '100' or '42.50')."
+          }
+        },
+        "required": ["set", "total_usd"],
+        "additionalProperties": false
+      }
+    }
+  }
+]
