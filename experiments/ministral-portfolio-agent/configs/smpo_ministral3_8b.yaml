@@ -2,7 +2,7 @@
 # Starts from Stage-1 SFT checkpoint; trains on simulator-graded hard-negative preference pairs.
 # Based on examples/preference/ministral3/smpo-ministral3-8b-tulu3-prefmix.yaml.
 
-model_name_or_path: /mnt/halo/checkpoints/ministral3-8b-sft-v1
+model_name_or_path: /mnt/halo/checkpoints/ministral3-8b-sft-v1/checkpoint-329
 use_liger_kernel: false
 
 dataset:
@@ -28,7 +28,7 @@ gradient_checkpointing_kwargs:
 learning_rate: 5.0e-06
 weight_decay: 0.01
 lr_scheduler_type: cosine
-warmup_ratio: 0.05
+warmup_steps: 20
 max_grad_norm: 1.0
 seed: 42
 

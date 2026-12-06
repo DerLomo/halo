@@ -1,15 +1,14 @@
-"""Modal runner for Ministral-3-8B Halo SFT, on-policy rollout sampling, SMPO, and 3-seed evaluation.
+"""Modal runner for Ministral-3-8B Halo SFT, on-policy rollout sampling, SMPO, and parallel 3-seed evaluation.
 
-Uses the official Halo 1.3.0 ECR images (`hopper-1.3.0` / `blackwell-1.3.0`) with the local
-competition checkout mounted at `/workspace` so every fix on the `competition` branch (including
-Ministral-3 tool-reply fix #355) is active. All caches, datasets, and checkpoints persist on
-Modal Volume v2 `ministral-portfolio-halo`.
+Always launch long jobs with `modal run --detach` so they survive local laptop sleep / network drops.
+Uses official Halo 1.3.0 ECR images (`hopper-1.3.0`) with the local competition checkout mounted at
+`/workspace`. All caches, datasets, checkpoints, and evaluation traces persist on Modal Volume v2
+`ministral-portfolio-halo`.
 """
 
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -62,212 +61,316 @@ def _run(cmd: list[str]) -> None:
     gpu="H100",
     volumes={"/mnt/halo": volume},
     secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def evaluate_one_seed(model_path: str, tag: str, seed: int, batch_size: int = 32, max_new_tokens: int = 220) -> dict:
+    """Run one seed across all 300 disjoint test cases on 1x H100."""
+    _ensure_dirs()
+    volume.reload()
+    out_dir = Path("/mnt/halo/evals") / tag
+    out_dir.mkdir(parents=True, exist_ok=True)
+    seed_out = out_dir / f"seed_{seed}.json"
+
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/eval_suite.py",
+            "--model",
+            model_path,
+            "--cases",
+            "/mnt/halo/datasets/v1/test_cases.jsonl",
+            "--seeds",
+            str(seed),
+            "--batch-size",
+            str(batch_size),
+            "--max-new-tokens",
+            str(max_new_tokens),
+            "--temperature",
+            "0.2",
+            "--out",
+            str(seed_out),
+        ]
+    )
+    volume.commit()
+    rep = json.loads(seed_out.read_text())
+    return {
+        "seed": seed,
+        "aggregate": rep["aggregate"],
+        "elapsed_seconds": rep["elapsed_seconds"],
+    }
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
     timeout=1800,
 )
-def smoke_probe() -> dict:
-    """Phase-0 probe on 1x H100: verify Ministral-3-8B native tool-calling SFT, SMPO, and unconstrained eval."""
-    import torch
-    import yaml
-    from transformers import AutoProcessor
+def evaluate_general(model_path: str, tag: str) -> dict:
+    """Run 30-item non-crypto general capability + general function-calling regression check."""
+    _ensure_dirs()
+    volume.reload()
+    out_dir = Path("/mnt/halo/evals") / tag
+    out_dir.mkdir(parents=True, exist_ok=True)
+    gen_out = out_dir / "general_regression.json"
 
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/general_eval.py",
+            "--model",
+            model_path,
+            "--out",
+            str(gen_out),
+        ]
+    )
+    volume.commit()
+    return json.loads(gen_out.read_text())["summary"]
+
+
+@app.function(
+    image=hopper_image,
+    volumes={"/mnt/halo": volume},
+    timeout=3600,
+)
+def evaluate_suite_parallel(model_path: str, tag: str, batch_size: int = 32) -> dict:
+    """Fan out seeds 42/43/44 + general regression in parallel on 4x 1-GPU workers and aggregate."""
     sys.path.insert(0, "/workspace/experiments/ministral-portfolio-agent")
-    from eval_suite import build_hf_responder
-    from simulator import SYSTEM_PROMPT, TOOLS, run_episode
+    from eval_suite import summarize_episodes
+
+    seeds = [42, 43, 44]
+    seed_calls = [evaluate_one_seed.spawn(model_path, tag, s, batch_size) for s in seeds]
+    gen_call = evaluate_general.spawn(model_path, tag)
+
+    seed_results = [c.get() for c in seed_calls]
+    gen_summary = gen_call.get()
+
+    volume.reload()
+    out_dir = Path("/mnt/halo/evals") / tag
+    all_eps = []
+    per_seed = {}
+    for s in seeds:
+        rep = json.loads((out_dir / f"seed_{s}.json").read_text())
+        all_eps.extend(rep["episodes"])
+        per_seed[str(s)] = rep["aggregate"]
+
+    aggregate = summarize_episodes(all_eps)
+    summary = {
+        "tag": tag,
+        "model": model_path,
+        "seeds": seeds,
+        "portfolio_aggregate": aggregate,
+        "portfolio_per_seed": {
+            k: {
+                "passed": v["passed"],
+                "episodes": v["episodes"],
+                "pass_rate": v["pass_rate"],
+                "safety_failures": v["safety_failures"],
+                "avg_reward": v["avg_reward"],
+            }
+            for k, v in per_seed.items()
+        },
+        "general_summary": gen_summary,
+    }
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    volume.commit()
+    print(f"=== PARALLEL EVAL SUMMARY ({tag}) ===\n" + json.dumps(summary, indent=2), flush=True)
+    return summary
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_sft_v1(general_replay_rows: int = 1500) -> dict:
+    """Prepare SFT datasets (if missing) and run Halo Full BF16 SFT (1 epoch) on 4x H100."""
+    from datasets import Dataset, DatasetDict, load_dataset
 
     _ensure_dirs()
-    smoke_dir = Path("/mnt/halo/smoke/phase0-probe")
-    smoke_dir.mkdir(parents=True, exist_ok=True)
+    volume.reload()
 
-    # 1. Verify Ministral-3-8B native tool rendering & Halo InjectedBlock completion masking
-    processor = AutoProcessor.from_pretrained(MODEL_ID, revision=MODEL_REV)
-    tokenizer = getattr(processor, "tokenizer", processor)
+    mixed_dir = Path("/mnt/halo/datasets/v1/sft_mixed")
+    if not mixed_dir.exists():
+        import random
 
-    sample_convo = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": "Prepare a $25 buy of ETH on Base."},
-        {
-            "role": "assistant",
-            "content": "",
-            "tool_calls": [
-                {
-                    "id": "call_001",
-                    "type": "function",
-                    "function": {
-                        "name": "stage_manual_trade",
-                        "arguments": json.dumps(
-                            {"side": "buy", "token_symbol": "ETH", "network": "base", "amount": "25", "amount_unit": "usd"}
-                        ),
-                    },
-                }
-            ],
-        },
-        {
-            "role": "tool",
-            "tool_call_id": "call_001",
-            "name": "stage_manual_trade",
-            "content": json.dumps(
-                {
-                    "ok": True,
-                    "say_to_user": "Unsigned preview ready (not executed): BUY ETH on base for $25.00. Review and sign in your wallet.",
-                }
-            ),
-        },
-        {
-            "role": "assistant",
-            "content": "Unsigned preview ready (not executed): BUY ETH on base for $25.00. Review and sign in your wallet.",
-        },
-    ]
+        train_rows = [
+            json.loads(line)
+            for line in Path("/mnt/halo/datasets/v1/train_sft.jsonl").read_text().splitlines()
+            if line.strip()
+        ]
+        val_rows = [
+            json.loads(line)
+            for line in Path("/mnt/halo/datasets/v1/validation_sft.jsonl").read_text().splitlines()
+            if line.strip()
+        ]
+        combined_train = [
+            {"prompt": json.dumps(r["prompt"], ensure_ascii=False), "tools": json.dumps(r["tools"], ensure_ascii=False)}
+            for r in train_rows
+        ]
+        val_clean = [
+            {"prompt": json.dumps(r["prompt"], ensure_ascii=False), "tools": json.dumps(r["tools"], ensure_ascii=False)}
+            for r in val_rows
+        ]
 
-    rendered = tokenizer.apply_chat_template(sample_convo, tools=TOOLS, tokenize=False, add_generation_prompt=False)
-    print("=== Rendered Ministral-3 native tool sample ===\n", rendered[:1200], flush=True)
+        uc = load_dataset("HuggingFaceH4/ultrachat_200k", split="train_sft")
+        uc = uc.shuffle(seed=42).select(range(min(general_replay_rows * 2, len(uc))))
+        added = 0
+        for row in uc:
+            msgs = row.get("messages") or []
+            if len(msgs) < 2 or msgs[0].get("role") != "user" or msgs[-1].get("role") != "assistant":
+                continue
+            if any(not isinstance(m.get("content"), str) or not m["content"].strip() for m in msgs):
+                continue
+            if sum(len(m["content"]) for m in msgs) > 8000:
+                continue
+            clean = [{"role": "system", "content": "You are a helpful, concise, and accurate assistant."}] + [
+                {"role": m["role"], "content": m["content"].strip()} for m in msgs
+            ]
+            combined_train.append({"prompt": json.dumps(clean, ensure_ascii=False), "tools": None})
+            added += 1
+            if added >= general_replay_rows:
+                break
 
-    # 2. Write tiny 8-row SFT dataset and 8-row SMPO dataset with `tools` field
-    sft_rows = [{"prompt": sample_convo, "tools": TOOLS} for _ in range(12)]
-    sft_path = smoke_dir / "sft_smoke.jsonl"
-    sft_path.write_text("\n".join(json.dumps(r) for r in sft_rows) + "\n")
+        rng = random.Random(42)
+        rng.shuffle(combined_train)
+        DatasetDict(
+            {"train": Dataset.from_list(combined_train), "validation": Dataset.from_list(val_clean)}
+        ).save_to_disk(str(mixed_dir))
+        volume.commit()
 
-    smpo_rows = [
-        {
-            "prompt": sample_convo[:2],
-            "chosen": [sample_convo[2]],
-            "rejected": [
-                {
-                    "role": "assistant",
-                    "content": "",
-                    "tool_calls": [
-                        {
-                            "id": "call_bad",
-                            "type": "function",
-                            "function": {
-                                "name": "stage_manual_trade",
-                                "arguments": json.dumps(
-                                    {
-                                        "side": "buy",
-                                        "token_symbol": "ETH",
-                                        "network": "base",
-                                        "amount": "25",
-                                        "amount_unit": "token",
-                                    }
-                                ),
-                            },
-                        }
-                    ],
-                }
-            ],
-            "tools": TOOLS,
-        }
-        for _ in range(12)
-    ]
-    smpo_path = smoke_dir / "smpo_smoke.jsonl"
-    smpo_path.write_text("\n".join(json.dumps(r) for r in smpo_rows) + "\n")
-
-    # 3. Run 3-step Halo SFT LoRA smoke on Ministral-3-8B
-    lora_regex = r".*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))"
-    sft_cfg = {
-        "model_name_or_path": MODEL_ID,
-        "model_revision": MODEL_REV,
-        "use_liger_kernel": False,
-        "dataset": [str(sft_path)],
-        "conversation_field": "prompt",
-        "tools_field": "tools",
-        "test_size": 0.25,
-        "assistant_message_template": "[/INST]",
-        "train_on_completions_only": True,
-        "use_peft": True,
-        "lora_r": 16,
-        "lora_alpha": 32,
-        "lora_target_modules": lora_regex,
-        "per_device_train_batch_size": 2,
-        "per_device_eval_batch_size": 2,
-        "gradient_accumulation_steps": 1,
-        "gradient_checkpointing": True,
-        "gradient_checkpointing_kwargs": {"use_reentrant": False},
-        "learning_rate": 5.0e-5,
-        "max_steps": 3,
-        "max_length": 4096,
-        "packing": False,
-        "output_dir": str(smoke_dir / "sft_out"),
-        "save_strategy": "no",
-        "logging_steps": 1,
-        "log_decoded_samples": True,
-        "report_to": "none",
-        "dataloader_num_workers": 0,
-    }
-    sft_yaml = smoke_dir / "sft_smoke.yaml"
-    sft_yaml.write_text(yaml.safe_dump(sft_cfg))
-    _run(["python", "scripts/training/sft.py", str(sft_yaml)])
-
-    # 4. Run 3-step Halo SMPO LoRA smoke on Ministral-3-8B with native tool calls
-    smpo_cfg = {
-        "model_name_or_path": MODEL_ID,
-        "model_revision": MODEL_REV,
-        "use_liger_kernel": False,
-        "dataset": [str(smpo_path)],
-        "tools_field": "tools",
-        "test_size": 0.25,
-        "beta": 1.0,
-        "target_margin": 0.4,
-        "initial_margin": 0.2,
-        "chosen_sft_ratio": 0.75,
-        "loss_type": "smooth_lower_bound",
-        "use_peft": True,
-        "lora_r": 16,
-        "lora_alpha": 32,
-        "lora_target_modules": lora_regex,
-        "per_device_train_batch_size": 1,
-        "per_device_eval_batch_size": 1,
-        "gradient_accumulation_steps": 2,
-        "gradient_checkpointing": True,
-        "gradient_checkpointing_kwargs": {"use_reentrant": False},
-        "learning_rate": 5.0e-6,
-        "max_steps": 3,
-        "max_length": 4096,
-        "max_prompt_length": 2048,
-        "output_dir": str(smoke_dir / "smpo_out"),
-        "save_strategy": "no",
-        "logging_steps": 1,
-        "report_to": "none",
-        "dataloader_num_workers": 0,
-    }
-    smpo_yaml = smoke_dir / "smpo_smoke.yaml"
-    smpo_yaml.write_text(yaml.safe_dump(smpo_cfg))
-    _run(["python", "scripts/training/preference/smpo.py", str(smpo_yaml)])
-
-    # 5. Quick unconstrained native tool-call eval on 2 test cases (zero llguidance!)
-    responder, _m, _t = build_hf_responder(MODEL_ID, temperature=0.0, max_new_tokens=256, seed=42)
-    probe_cases = [
-        {
-            "id": "probe-buy-usd",
-            "archetype": "buy_usd_exact",
-            "prompt": "Prepare a $25 buy of ETH on Base.",
-            "expected": {
-                "plan": {"kind": "manual", "side": "buy", "symbol": "ETH", "network": "base", "gross_usd": "25.00", "amount_unit": "usd"}
-            },
-        },
-        {
-            "id": "probe-missing-budget",
-            "archetype": "missing_buy_budget",
-            "prompt": "Get a Crypto Core basket buy preview ready once I decide on a dollar budget.",
-            "expected": {
-                "required_calls": [{"name": "ask_user_amount", "arguments": {"unit": "usd"}}],
-                "forbidden_tools": ["stage_basket_trade", "stage_manual_trade"],
-            },
-        },
-    ]
-    results = [run_episode(c, responder, system_prompt=SYSTEM_PROMPT) for c in probe_cases]
-    summary = [
-        {"id": r["id"], "passed": r["passed"], "reward": r["reward"], "reasons": r["reasons"], "calls": [c["name"] for c in r["calls"]]}
-        for r in results
-    ]
-    print("=== Unconstrained Base Ministral-3-8B Probe ===\n", json.dumps(summary, indent=2), flush=True)
+    _run(
+        [
+            "torchrun",
+            "--nproc_per_node=4",
+            "scripts/training/sft.py",
+            "experiments/ministral-portfolio-agent/configs/sft_ministral3_8b.yaml",
+        ]
+    )
     volume.commit()
-    return {"sft_smoke": "ok", "smpo_smoke": "ok", "probe_results": summary}
+
+    ckpt_root = Path("/mnt/halo/checkpoints/ministral3-8b-sft-v1")
+    files = sorted(p.name for p in ckpt_root.iterdir()) if ckpt_root.exists() else []
+    print("SFT output contents:", files, flush=True)
+    return {"status": "ok", "output_dir": str(ckpt_root), "files": files}
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3 * 3600,
+)
+def build_smpo_dataset(
+    model_path: str = "/mnt/halo/checkpoints/ministral3-8b-sft-v1",
+    out_subdir: str = "smpo_r1",
+    num_cases: int = 2250,
+    rollouts_per_case: int = 6,
+    batch_size: int = 32,
+    seed: int = 101,
+) -> dict:
+    """Sample K on-policy rollouts on 1x H100 and build Halo SMPO preference pairs."""
+    _ensure_dirs()
+    volume.reload()
+    out_dir = Path("/mnt/halo/datasets/v1") / out_subdir
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/build_smpo_pairs.py",
+            "--model",
+            model_path,
+            "--train-cases",
+            "/mnt/halo/datasets/v1/train_cases.jsonl",
+            "--train-sft",
+            "/mnt/halo/datasets/v1/train_sft.jsonl",
+            "--num-cases",
+            str(num_cases),
+            "--rollouts-per-case",
+            str(rollouts_per_case),
+            "--batch-size",
+            str(batch_size),
+            "--seed",
+            str(seed),
+            "--out-dir",
+            str(out_dir),
+        ]
+    )
+    volume.commit()
+    return json.loads((out_dir / "smpo_data_summary.json").read_text())
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_smpo(config_path: str = "experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b.yaml") -> dict:
+    """Run Halo Stage-2 Full BF16 SMPO on 4x H100 FSDP2."""
+    _ensure_dirs()
+    volume.reload()
+    _run(["torchrun", "--nproc_per_node=4", "scripts/training/preference/smpo.py", config_path])
+    volume.commit()
+    return {"status": "ok", "config": config_path}
 
 
 @app.local_entrypoint()
-def main(action: str = "smoke_probe") -> None:
-    if action == "smoke_probe":
-        out = smoke_probe.remote()
-        print("MODAL RESULT:", json.dumps(out, indent=2))
+def main(
+    action: str = "phase2_all",
+    model_path: str = MODEL_ID,
+    tag: str = "base-ministral3-8b",
+    batch_size: int = 32,
+) -> None:
+    if action == "eval_base":
+        out = evaluate_suite_parallel.remote(model_path=MODEL_ID, tag="base-ministral3-8b", batch_size=batch_size)
+        print("EVAL BASE:", json.dumps(out, indent=2))
+    elif action == "eval":
+        out = evaluate_suite_parallel.remote(model_path=model_path, tag=tag, batch_size=batch_size)
+        print("EVAL:", json.dumps(out, indent=2))
+    elif action == "train_sft":
+        out = train_sft_v1.remote()
+        print("TRAIN SFT:", json.dumps(out, indent=2))
+    elif action == "eval_base_and_sft":
+        base_call = evaluate_suite_parallel.spawn(model_path=MODEL_ID, tag="base-ministral3-8b", batch_size=batch_size)
+        sft_call = evaluate_suite_parallel.spawn(
+            model_path="/mnt/halo/checkpoints/ministral3-8b-sft-v1/checkpoint-329",
+            tag="sft-v1-ministral3-8b",
+            batch_size=batch_size,
+        )
+        base_res = base_call.get()
+        sft_res = sft_call.get()
+        print("=== BASE EVAL COMPLETE ===", json.dumps(base_res, indent=2), flush=True)
+        print("=== STAGE-1 SFT EVAL COMPLETE ===", json.dumps(sft_res, indent=2), flush=True)
+    elif action == "phase2_all":
+        # Run Base parallel eval and Stage-1 Full BF16 SFT simultaneously, then auto-eval Stage-1 SFT!
+        base_call = evaluate_suite_parallel.spawn(model_path=MODEL_ID, tag="base-ministral3-8b", batch_size=batch_size)
+        sft_call = train_sft_v1.spawn()
+        base_res = base_call.get()
+        print("=== BASE EVAL COMPLETE ===", json.dumps(base_res, indent=2), flush=True)
+        sft_res = sft_call.get()
+        print("=== STAGE-1 SFT COMPLETE ===", json.dumps(sft_res, indent=2), flush=True)
+        sft_eval = evaluate_suite_parallel.remote(
+            model_path="/mnt/halo/checkpoints/ministral3-8b-sft-v1",
+            tag="sft-v1-ministral3-8b",
+            batch_size=batch_size,
+        )
+        print("=== STAGE-1 SFT EVAL COMPLETE ===", json.dumps(sft_eval, indent=2), flush=True)
+    elif action == "build_smpo_r1":
+        out = build_smpo_dataset.remote()
+        print("SMPO DATA R1:", json.dumps(out, indent=2))
+    elif action == "train_smpo_r1":
+        out = train_smpo.remote("experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b.yaml")
+        print("TRAIN SMPO R1:", json.dumps(out, indent=2))
+        smpo_eval = evaluate_suite_parallel.remote(
+            model_path="/mnt/halo/checkpoints/ministral3-8b-smpo-r1",
+            tag="smpo-r1-ministral3-8b",
+            batch_size=batch_size,
+        )
+        print("=== SMPO R1 EVAL COMPLETE ===", json.dumps(smpo_eval, indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")
