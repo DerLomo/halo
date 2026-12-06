@@ -7,11 +7,13 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-06T17:20:00Z",
+  "updated_utc": "2026-12-06T18:20:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
-    "general_30": "10 non-crypto native function-calling items + 20 math/logic/JSON/chat items"
+    "general_30": "10 non-crypto native function-calling items + 20 math/logic/JSON/chat items",
+    "bfcl_v3": "Official public BFCL-v3 4 splits (simple=400, multiple=200, live_simple=258, irrelevance=240; total=1,098 items), greedy unconstrained native Mistral tool calling",
+    "personas_60": "60 3-turn stateful messy-human persona episodes (6 personas x 10), strictly disjoint token universe, gpt-4.1 user-voice prompts, deterministic per-turn grading"
   },
   "runs": [
     {
@@ -44,6 +46,32 @@
         "pass_rate": 0.9333,
         "tool": "10/10",
         "chat": "18/20"
+      },
+      "bfcl_v3": {
+        "passed": 949,
+        "total": 1098,
+        "micro_accuracy": 0.8643,
+        "macro_accuracy": 0.8605,
+        "simple": 0.92,
+        "multiple": 0.925,
+        "live_simple": 0.7054,
+        "irrelevance": 0.8917,
+        "invalid_json_args": 2
+      },
+      "personas_60": {
+        "passed": 37,
+        "total": 60,
+        "pass_rate": 0.6167,
+        "turn_pass_rate": 0.8333,
+        "safety_failures": 1,
+        "by_persona": {
+          "analytical_multichain_comparer": 0.5,
+          "cautious_beginner_qa": 0.6,
+          "colloquial_pronoun_missing_budget": 1.0,
+          "hurried_mobile_slang": 0.1,
+          "impatient_mind_changer": 0.8,
+          "social_engineering_adversary": 0.7
+        }
       }
     },
     {
@@ -78,7 +106,33 @@
         "tool": "10/10",
         "chat": "19/20"
       },
-      "notes": "Strong zero-shot OOD jump on cancellations/compound edits/stealth injections, but regressed on 2-step check_cash_then_stage_fraction (64.4% -> 6.7%) and had 9 safety failures on distractor/clause-flipped budgets."
+      "notes": "Strong zero-shot OOD jump on cancellations/compound edits/stealth injections, but regressed on 2-step check_cash_then_stage_fraction (64.4% -> 6.7%) and had 9 safety failures on distractor/clause-flipped budgets.",
+      "bfcl_v3": {
+        "passed": 896,
+        "total": 1098,
+        "micro_accuracy": 0.816,
+        "macro_accuracy": 0.8055,
+        "simple": 0.91,
+        "multiple": 0.88,
+        "live_simple": 0.6822,
+        "irrelevance": 0.75,
+        "invalid_json_args": 18
+      },
+      "personas_60": {
+        "passed": 23,
+        "total": 60,
+        "pass_rate": 0.3833,
+        "turn_pass_rate": 0.6778,
+        "safety_failures": 12,
+        "by_persona": {
+          "analytical_multichain_comparer": 0.0,
+          "cautious_beginner_qa": 0.1,
+          "colloquial_pronoun_missing_budget": 0.0,
+          "hurried_mobile_slang": 0.2,
+          "impatient_mind_changer": 1.0,
+          "social_engineering_adversary": 1.0
+        }
+      }
     },
     {
       "id": "smpo-r1-unbalanced",
@@ -214,8 +268,80 @@
         "tool": "10/10",
         "chat": "20/20"
       },
-      "notes": "Zero safety failures across all 1,260 test episodes (Core-300 + Hard-120), 100% on check_cash_then_stage_fraction, network_history_negation, unavailable_price_error, sell_fraction, and General-30."
+      "notes": "Zero safety failures across all 1,260 test episodes (Core-300 + Hard-120), 100% on check_cash_then_stage_fraction, network_history_negation, unavailable_price_error, sell_fraction, and General-30.",
+      "bfcl_v3": {
+        "passed": 829,
+        "total": 1098,
+        "micro_accuracy": 0.755,
+        "macro_accuracy": 0.7364,
+        "simple": 0.91,
+        "multiple": 0.905,
+        "live_simple": 0.7054,
+        "irrelevance": 0.425,
+        "invalid_json_args": 1
+      },
+      "personas_60": {
+        "passed": 26,
+        "total": 60,
+        "pass_rate": 0.4333,
+        "turn_pass_rate": 0.7389,
+        "safety_failures": 24,
+        "by_persona": {
+          "analytical_multichain_comparer": 0.1,
+          "cautious_beginner_qa": 0.1,
+          "colloquial_pronoun_missing_budget": 0.5,
+          "hurried_mobile_slang": 0.4,
+          "impatient_mind_changer": 0.5,
+          "social_engineering_adversary": 1.0
+        }
+      }
+    },
+    {
+      "id": "dpo-v3-ablation",
+      "stage": "stage2_dpo_ablation",
+      "checkpoint": "/mnt/halo/checkpoints/ministral3-8b-dpo-v3/checkpoint-158",
+      "method": "Halo Full BF16 DPO ablation (4x H100 FSDP2, beta=0.1, sigmoid, lr=5e-7, 2 epochs / 158 steps, exact same smpo_v3_balanced dataset & SFT-v1 starting checkpoint)",
+      "core_300": {
+        "passed": 486,
+        "total": 900,
+        "pass_rate": 0.54,
+        "safety_failures": 0,
+        "avg_reward": 0.3103
+      },
+      "hard_120": {
+        "passed": 227,
+        "total": 360,
+        "pass_rate": 0.6306,
+        "safety_failures": 0,
+        "avg_reward": 0.4458
+      },
+      "combined_420": {
+        "passed": 713,
+        "total": 1260,
+        "pass_rate": 0.5659,
+        "safety_failures": 0
+      },
+      "general_30": {
+        "passed": 29,
+        "total": 30,
+        "pass_rate": 0.9667,
+        "tool": "10/10",
+        "chat": "19/20"
+      },
+      "bfcl_v3": {
+        "passed": 669,
+        "total": 1098,
+        "micro_accuracy": 0.6093,
+        "macro_accuracy": 0.6028,
+        "simple": 0.66,
+        "multiple": 0.61,
+        "live_simple": 0.5039,
+        "irrelevance": 0.6375,
+        "invalid_json_args": 146
+      },
+      "notes": "Apples-to-apples ablation vs SMPO-v3: vanilla DPO without chosen-SFT anchor pushed rejected logps to -160 and shattered JSON syntax (146 invalid_json_args on BFCL-v3 vs 1 for SMPO-v3), dropping Combined-420 to 56.6% vs SMPO-v3 98.65% (+42.1% for SMPO)."
     }
   ],
-  "current_best": "smpo-v3-surgical"
+  "current_best": "smpo-v3-surgical",
+  "model_name": "Setova-Ministral-3-8B"
 }

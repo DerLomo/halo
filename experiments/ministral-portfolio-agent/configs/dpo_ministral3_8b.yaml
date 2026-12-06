@@ -1,0 +1,46 @@
+# Stage-2 Halo DPO Ablation — Ministral-3-8B-Instruct-2512-BF16 (4x H100 FSDP2)
+# Exact apples-to-apples ablation against SMPO-v3:
+#   - Same starting checkpoint: /mnt/halo/checkpoints/ministral3-8b-sft-v1/checkpoint-329
+#   - Same preference dataset:  /mnt/halo/datasets/v1/smpo_v3_balanced/hf_dataset (1,264 train / 140 val)
+#   - Same effective batch (16 pairs) & 2 epochs, Halo standard Ministral-3 DPO hyperparameters.
+
+model_name_or_path: /mnt/halo/checkpoints/ministral3-8b-sft-v1/checkpoint-329
+use_liger_kernel: false
+
+dataset:
+  - /mnt/halo/datasets/v1/smpo_v3_balanced/hf_dataset
+tools_field: tools
+
+beta: 0.1
+loss_type: sigmoid
+
+use_peft: false
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 4        # 1 x 4 x 4 GPUs = 16-pair effective batch
+num_train_epochs: 2.0                 # ~158 optimizer steps
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+learning_rate: 5.0e-07
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 12
+max_grad_norm: 1.0
+seed: 42
+
+max_length: 4096
+
+output_dir: /mnt/halo/checkpoints/ministral3-8b-dpo-v3
+eval_strategy: steps
+eval_steps: 30
+save_strategy: epoch
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 5
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2

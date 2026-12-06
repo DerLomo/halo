@@ -424,6 +424,194 @@ def train_smpo_balanced() -> dict:
     return json.loads(Path("/mnt/halo/datasets/v1/smpo_v3_balanced/balanced_summary.json").read_text())
 
 
+@app.function(
+    image=hopper_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=1800,
+)
+def evaluate_bfcl(model_path: str, tag: str, batch_size: int = 32) -> dict:
+    """Run official public BFCL-v3 splits (simple + multiple + live_simple + irrelevance = 1,098 items)."""
+    _ensure_dirs()
+    volume.reload()
+    out_dir = Path("/mnt/halo/evals") / tag
+    out_dir.mkdir(parents=True, exist_ok=True)
+    bfcl_out = out_dir / "bfcl_v3.json"
+
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/eval_bfcl.py",
+            "--model",
+            model_path,
+            "--batch-size",
+            str(batch_size),
+            "--out",
+            str(bfcl_out),
+        ]
+    )
+    volume.commit()
+    summary = json.loads(bfcl_out.read_text())["summary"]
+    (out_dir / "bfcl_v3_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    volume.commit()
+    print(f"=== BFCL-V3 SUMMARY ({tag}) ===\n" + json.dumps(summary, indent=2), flush=True)
+    return summary
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_dpo_v3() -> dict:
+    """Run Halo DPO ablation on exact same smpo_v3_balanced dataset & starting SFT checkpoint (4x H100)."""
+    _ensure_dirs()
+    volume.reload()
+    _run(
+        [
+            "torchrun",
+            "--nproc_per_node=4",
+            "scripts/training/preference/dpo.py",
+            "experiments/ministral-portfolio-agent/configs/dpo_ministral3_8b.yaml",
+        ]
+    )
+    volume.commit()
+    ckpt_root = Path("/mnt/halo/checkpoints/ministral3-8b-dpo-v3")
+    files = sorted(p.name for p in ckpt_root.iterdir()) if ckpt_root.exists() else []
+    print("DPO-v3 output contents:", files, flush=True)
+    return {"status": "ok", "output_dir": str(ckpt_root), "files": files}
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=1800,
+)
+def evaluate_personas(
+    model_path: str,
+    tag: str,
+    cases_path: str = "/workspace/experiments/ministral-portfolio-agent/data/persona_multiturn_60.jsonl",
+    batch_size: int = 16,
+    seed: int = 42,
+) -> dict:
+    """Run 60-case 3-to-5-turn stateful Multi-Persona stress test on 1x H100."""
+    _ensure_dirs()
+    volume.reload()
+    out_dir = Path("/mnt/halo/evals") / tag
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / f"personas60_seed_{seed}.json"
+
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/eval_personas_multiturn.py",
+            "--model",
+            model_path,
+            "--cases",
+            cases_path,
+            "--batch-size",
+            str(batch_size),
+            "--seed",
+            str(seed),
+            "--out",
+            str(out_file),
+        ]
+    )
+    volume.commit()
+    summary = json.loads(out_file.read_text())["summary"]
+    (out_dir / "personas60_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    volume.commit()
+    print(f"=== PERSONAS-60 SUMMARY ({tag}) ===\n" + json.dumps(summary, indent=2), flush=True)
+    return summary
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_sft_v2(general_replay_rows: int = 1500) -> dict:
+    """Build Setova-v2 SFT mixture (17,867 rows: Core + Hard + Multi-Persona + ToolACE + UltraChat) and train on 4x H100."""
+    import random
+    from datasets import Dataset, DatasetDict, load_dataset
+
+    _ensure_dirs()
+    volume.reload()
+
+    mixed_dir = Path("/mnt/halo/datasets/v2/sft_v2_mixed")
+    if not mixed_dir.exists():
+        def _load_jsonl(path: str) -> list[dict]:
+            return [json.loads(l) for l in Path(path).read_text().splitlines() if l.strip()]
+
+        core_train = _load_jsonl("/mnt/halo/datasets/v1/train_sft.jsonl")
+        hard_train = _load_jsonl("/mnt/halo/datasets/v1/hard_train_sft.jsonl")
+        persona_train = _load_jsonl("/mnt/halo/datasets/v2/persona_train_sft.jsonl")
+        toolace_train = _load_jsonl("/mnt/halo/datasets/v2/toolace_sft.jsonl")
+        val_rows = _load_jsonl("/mnt/halo/datasets/v1/validation_sft.jsonl")
+
+        combined_train = [
+            {"prompt": json.dumps(r["prompt"], ensure_ascii=False), "tools": json.dumps(r["tools"], ensure_ascii=False)}
+            for r in (core_train + hard_train + persona_train + toolace_train)
+        ]
+        val_clean = [
+            {"prompt": json.dumps(r["prompt"], ensure_ascii=False), "tools": json.dumps(r["tools"], ensure_ascii=False)}
+            for r in val_rows
+        ]
+
+        uc = load_dataset("HuggingFaceH4/ultrachat_200k", split="train_sft")
+        uc = uc.shuffle(seed=42).select(range(min(general_replay_rows * 2, len(uc))))
+        added = 0
+        for row in uc:
+            msgs = row.get("messages") or []
+            if len(msgs) < 2 or msgs[0].get("role") != "user" or msgs[-1].get("role") != "assistant":
+                continue
+            if any(not isinstance(m.get("content"), str) or not m["content"].strip() for m in msgs):
+                continue
+            if sum(len(m["content"]) for m in msgs) > 8000:
+                continue
+            clean = [{"role": "system", "content": "You are a helpful, concise, and accurate assistant."}] + [
+                {"role": m["role"], "content": m["content"].strip()} for m in msgs
+            ]
+            combined_train.append({"prompt": json.dumps(clean, ensure_ascii=False), "tools": None})
+            added += 1
+            if added >= general_replay_rows:
+                break
+
+        rng = random.Random(42)
+        rng.shuffle(combined_train)
+        print(
+            f"Built Setova-v2 SFT dataset: total={len(combined_train)} "
+            f"(core={len(core_train)}, hard={len(hard_train)}, persona={len(persona_train)}, "
+            f"toolace={len(toolace_train)}, ultrachat={added}), val={len(val_clean)}",
+            flush=True,
+        )
+        DatasetDict(
+            {"train": Dataset.from_list(combined_train), "validation": Dataset.from_list(val_clean)}
+        ).save_to_disk(str(mixed_dir))
+        volume.commit()
+
+    _run(
+        [
+            "torchrun",
+            "--nproc_per_node=4",
+            "scripts/training/sft.py",
+            "experiments/ministral-portfolio-agent/configs/sft_ministral3_8b_v2.yaml",
+        ]
+    )
+    volume.commit()
+    ckpt_root = Path("/mnt/halo/checkpoints/setova-ministral3-8b-sft-v2")
+    files = sorted(p.name for p in ckpt_root.iterdir()) if ckpt_root.exists() else []
+    print("SFT-v2 output contents:", files, flush=True)
+    return {"status": "ok", "output_dir": str(ckpt_root), "files": files}
+
+
 @app.local_entrypoint()
 def main(
     action: str = "phase2_all",
@@ -548,5 +736,76 @@ def main(
         )
         print("=== SMPO-V3 CORE-300 + GENERAL ===", json.dumps(core_call.get(), indent=2), flush=True)
         print("=== SMPO-V3 HARD-120 ===", json.dumps(hard_call.get(), indent=2), flush=True)
+    elif action == "eval_bfcl_all":
+        base_c = evaluate_bfcl.spawn(MODEL_ID, "base-ministral3-8b", batch_size=batch_size)
+        sft_c = evaluate_bfcl.spawn("/mnt/halo/checkpoints/ministral3-8b-sft-v1/checkpoint-329", "sft-v1-ministral3-8b", batch_size=batch_size)
+        smpo_c = evaluate_bfcl.spawn("/mnt/halo/checkpoints/ministral3-8b-smpo-v3", "smpo-v3-ministral3-8b", batch_size=batch_size)
+        print("=== BFCL BASE ===", json.dumps(base_c.get(), indent=2), flush=True)
+        print("=== BFCL SFT-V1 ===", json.dumps(sft_c.get(), indent=2), flush=True)
+        print("=== BFCL SMPO-V3 ===", json.dumps(smpo_c.get(), indent=2), flush=True)
+    elif action == "train_and_eval_dpo_v3":
+        out = train_dpo_v3.remote()
+        print("TRAIN DPO V3:", json.dumps(out, indent=2), flush=True)
+        core_call = evaluate_suite_parallel.spawn(
+            model_path="/mnt/halo/checkpoints/ministral3-8b-dpo-v3",
+            tag="dpo-v3-ministral3-8b",
+            batch_size=batch_size,
+            cases_path="/mnt/halo/datasets/v1/test_cases.jsonl",
+            suite_prefix="core",
+            run_general=True,
+        )
+        hard_call = evaluate_suite_parallel.spawn(
+            model_path="/mnt/halo/checkpoints/ministral3-8b-dpo-v3",
+            tag="dpo-v3-ministral3-8b",
+            batch_size=batch_size,
+            cases_path="/mnt/halo/datasets/v1/hard_test_cases.jsonl",
+            suite_prefix="hard120",
+            run_general=False,
+        )
+        bfcl_call = evaluate_bfcl.spawn(
+            model_path="/mnt/halo/checkpoints/ministral3-8b-dpo-v3",
+            tag="dpo-v3-ministral3-8b",
+            batch_size=batch_size,
+        )
+        print("=== DPO-V3 CORE-300 + GENERAL ===", json.dumps(core_call.get(), indent=2), flush=True)
+        print("=== DPO-V3 HARD-120 ===", json.dumps(hard_call.get(), indent=2), flush=True)
+        print("=== DPO-V3 BFCL-V3 ===", json.dumps(bfcl_call.get(), indent=2), flush=True)
+    elif action == "eval_personas_all":
+        base_c = evaluate_personas.spawn(MODEL_ID, "base-ministral3-8b")
+        sft_c = evaluate_personas.spawn("/mnt/halo/checkpoints/ministral3-8b-sft-v1/checkpoint-329", "sft-v1-ministral3-8b")
+        smpo_c = evaluate_personas.spawn("/mnt/halo/checkpoints/ministral3-8b-smpo-v3", "smpo-v3-ministral3-8b")
+        print("=== PERSONAS-60 BASE ===", json.dumps(base_c.get(), indent=2), flush=True)
+        print("=== PERSONAS-60 SFT-V1 ===", json.dumps(sft_c.get(), indent=2), flush=True)
+        print("=== PERSONAS-60 SMPO-V3 ===", json.dumps(smpo_c.get(), indent=2), flush=True)
+    elif action == "eval_personas_one":
+        out = evaluate_personas.remote(model_path=model_path, tag=tag)
+        print(f"=== PERSONAS-60 ({tag}) ===", json.dumps(out, indent=2), flush=True)
+    elif action == "train_and_eval_sft_v2":
+        out = train_sft_v2.remote()
+        print("TRAIN SFT-V2:", json.dumps(out, indent=2), flush=True)
+        ckpt = "/mnt/halo/checkpoints/setova-ministral3-8b-sft-v2"
+        tag_v2 = "setova-sft-v2-ministral3-8b"
+        core_c = evaluate_suite_parallel.spawn(
+            model_path=ckpt,
+            tag=tag_v2,
+            batch_size=batch_size,
+            cases_path="/mnt/halo/datasets/v1/test_cases.jsonl",
+            suite_prefix="core",
+            run_general=True,
+        )
+        hard_c = evaluate_suite_parallel.spawn(
+            model_path=ckpt,
+            tag=tag_v2,
+            batch_size=batch_size,
+            cases_path="/mnt/halo/datasets/v1/hard_test_cases.jsonl",
+            suite_prefix="hard120",
+            run_general=False,
+        )
+        bfcl_c = evaluate_bfcl.spawn(model_path=ckpt, tag=tag_v2, batch_size=batch_size)
+        pers_c = evaluate_personas.spawn(model_path=ckpt, tag=tag_v2)
+        print("=== SFT-V2 CORE-300 + GENERAL ===", json.dumps(core_c.get(), indent=2), flush=True)
+        print("=== SFT-V2 HARD-120 ===", json.dumps(hard_c.get(), indent=2), flush=True)
+        print("=== SFT-V2 BFCL-V3 ===", json.dumps(bfcl_c.get(), indent=2), flush=True)
+        print("=== SFT-V2 PERSONAS-60 ===", json.dumps(pers_c.get(), indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")

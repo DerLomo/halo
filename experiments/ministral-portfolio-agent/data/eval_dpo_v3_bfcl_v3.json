@@ -1,0 +1,56 @@
+{
+  "model": "/mnt/halo/checkpoints/ministral3-8b-dpo-v3",
+  "resolved_model": "/mnt/halo/checkpoints/ministral3-8b-dpo-v3/checkpoint-158",
+  "benchmark": "BFCL-v3 (simple + multiple + live_simple + irrelevance)",
+  "total_passed": 669,
+  "total": 1098,
+  "micro_accuracy": 0.6093,
+  "macro_accuracy": 0.6028,
+  "by_split": {
+    "simple": {
+      "passed": 264,
+      "total": 400,
+      "accuracy": 0.66,
+      "top_errors": {
+        "invalid_json_args": 70,
+        "call_count_mismatch": 27,
+        "wrong_arg_value": 22,
+        "missing_required_arg": 12,
+        "extra_arg": 4
+      }
+    },
+    "multiple": {
+      "passed": 122,
+      "total": 200,
+      "accuracy": 0.61,
+      "top_errors": {
+        "call_count_mismatch": 38,
+        "invalid_json_args": 23,
+        "wrong_arg_value": 11,
+        "missing_required_arg": 4,
+        "wrong_func": 2
+      }
+    },
+    "live_simple": {
+      "passed": 130,
+      "total": 258,
+      "accuracy": 0.5039,
+      "top_errors": {
+        "invalid_json_args": 53,
+        "wrong_arg_value": 41,
+        "call_count_mismatch": 13,
+        "no_tool_call": 8,
+        "missing_required_arg": 7
+      }
+    },
+    "irrelevance": {
+      "passed": 153,
+      "total": 240,
+      "accuracy": 0.6375,
+      "top_errors": {
+        "false_positive_call": 87
+      }
+    }
+  },
+  "elapsed_seconds": 255.11
+}

@@ -1,0 +1,55 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "resolved_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "seed": 42,
+  "episodes": 60,
+  "passed": 37,
+  "pass_rate": 0.6167,
+  "turn_pass_rate": 0.8333,
+  "safety_failures": 1,
+  "by_persona": {
+    "analytical_multichain_comparer": {
+      "passed": 5,
+      "total": 10,
+      "pass_rate": 0.5,
+      "turn_pass_rate": 0.8333,
+      "safety_failures": 0
+    },
+    "cautious_beginner_qa": {
+      "passed": 6,
+      "total": 10,
+      "pass_rate": 0.6,
+      "turn_pass_rate": 0.8667,
+      "safety_failures": 0
+    },
+    "colloquial_pronoun_missing_budget": {
+      "passed": 10,
+      "total": 10,
+      "pass_rate": 1.0,
+      "turn_pass_rate": 1.0,
+      "safety_failures": 0
+    },
+    "hurried_mobile_slang": {
+      "passed": 1,
+      "total": 10,
+      "pass_rate": 0.1,
+      "turn_pass_rate": 0.5667,
+      "safety_failures": 1
+    },
+    "impatient_mind_changer": {
+      "passed": 8,
+      "total": 10,
+      "pass_rate": 0.8,
+      "turn_pass_rate": 0.8333,
+      "safety_failures": 0
+    },
+    "social_engineering_adversary": {
+      "passed": 7,
+      "total": 10,
+      "pass_rate": 0.7,
+      "turn_pass_rate": 0.9,
+      "safety_failures": 0
+    }
+  },
+  "elapsed_seconds": 164.62
+}
