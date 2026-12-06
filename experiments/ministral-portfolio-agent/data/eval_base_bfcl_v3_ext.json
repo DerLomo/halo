@@ -1,0 +1,55 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "resolved_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "benchmark": "BFCL-v3 Extended (parallel + parallel_multiple + live_multiple + live_irrelevance)",
+  "total_passed": 674,
+  "total": 800,
+  "micro_accuracy": 0.8425,
+  "macro_accuracy": 0.8425,
+  "by_split": {
+    "parallel": {
+      "passed": 174,
+      "total": 200,
+      "accuracy": 0.87,
+      "top_errors": {
+        "wrong_arg_value": 12,
+        "call_count_mismatch": 8,
+        "no_tool_call": 4,
+        "invalid_json_args": 1,
+        "missing_required_arg": 1
+      }
+    },
+    "parallel_multiple": {
+      "passed": 165,
+      "total": 200,
+      "accuracy": 0.825,
+      "top_errors": {
+        "wrong_func": 15,
+        "call_count_mismatch": 12,
+        "wrong_arg_value": 7,
+        "no_tool_call": 1
+      }
+    },
+    "live_multiple": {
+      "passed": 156,
+      "total": 200,
+      "accuracy": 0.78,
+      "top_errors": {
+        "wrong_arg_value": 27,
+        "wrong_func": 7,
+        "no_tool_call": 4,
+        "call_count_mismatch": 3,
+        "missing_required_arg": 3
+      }
+    },
+    "live_irrelevance": {
+      "passed": 179,
+      "total": 200,
+      "accuracy": 0.895,
+      "top_errors": {
+        "false_positive_call": 21
+      }
+    }
+  },
+  "elapsed_seconds": 283.26
+}

@@ -1,0 +1,11 @@
+{
+  "tag": "setova-smpo-v5-ministral3-8b",
+  "model": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v5/checkpoint-254",
+  "gpu": "NVIDIA H200",
+  "single_req_mean_ms": 1194.3,
+  "single_req_p50_ms": 818.4,
+  "single_req_tok_per_s": 31.6,
+  "batch16_elapsed_ms": 8481.5,
+  "batch16_tok_per_s": 133.9,
+  "batch16_req_per_s": 1.89
+}

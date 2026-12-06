@@ -688,6 +688,310 @@ def train_smpo_v5() -> dict:
     return json.loads(Path("/mnt/halo/datasets/v2/smpo_v5_balanced/smpo_v4_summary.json").read_text())
 
 
+@app.function(
+    image=hopper_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=1800,
+)
+def evaluate_bfcl_extended(model_path: str, tag: str, batch_size: int = 32, max_items_per_split: int = 200) -> dict:
+    """Run extended BFCL-v3 splits (parallel + parallel_multiple + live_multiple + live_irrelevance = 800 items)."""
+    _ensure_dirs()
+    volume.reload()
+    out_dir = Path("/mnt/halo/evals") / tag
+    out_dir.mkdir(parents=True, exist_ok=True)
+    bfcl_out = out_dir / "bfcl_v3_extended.json"
+
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/eval_bfcl.py",
+            "--model",
+            model_path,
+            "--batch-size",
+            str(batch_size),
+            "--max-new-tokens",
+            "384",
+            "--max-items-per-split",
+            str(max_items_per_split),
+            "--extended",
+            "--out",
+            str(bfcl_out),
+        ]
+    )
+    volume.commit()
+    summary = json.loads(bfcl_out.read_text())["summary"]
+    (out_dir / "bfcl_v3_extended_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    volume.commit()
+    print(f"=== BFCL-V3 EXTENDED SUMMARY ({tag}) ===\n" + json.dumps(summary, indent=2), flush=True)
+    return summary
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=1800,
+)
+def benchmark_serving_latency(model_path: str, tag: str) -> dict:
+    """Measure real BF16 single-request latency & batch-16 throughput on 1x H100 (stock transformers)."""
+    import time
+    import torch
+
+    sys.path.insert(0, "/workspace/experiments/ministral-portfolio-agent")
+    from eval_suite import load_model_and_tokenizer, resolve_model_path
+    from simulator import SYSTEM_PROMPT, TOOLS
+
+    _ensure_dirs()
+    volume.reload()
+    resolved = resolve_model_path(model_path)
+    model, tokenizer = load_model_and_tokenizer(resolved)
+    device = next(model.parameters()).device
+
+    sample_prompts = [
+        "Stage a $150 buy of ETH on Base.",
+        "Check my Arbitrum USDC balance.",
+        "Sell half of my SOL on Solana.",
+        "Buy $200 of whichever is cheaper between ARB on Arbitrum and OP on Optimism.",
+    ]
+    rendered = [
+        tokenizer.apply_chat_template(
+            [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": u}],
+            tools=TOOLS,
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+        for u in sample_prompts
+    ]
+
+    # Warmup
+    enc1 = tokenizer([rendered[0]], return_tensors="pt", add_special_tokens=False).to(device)
+    with torch.inference_mode():
+        _ = model.generate(**enc1, max_new_tokens=64, do_sample=False, pad_token_id=tokenizer.pad_token_id)
+    torch.cuda.synchronize()
+
+    # Single-request latency (8 runs)
+    latencies = []
+    gen_toks = 0
+    for i in range(8):
+        enc = tokenizer([rendered[i % len(rendered)]], return_tensors="pt", add_special_tokens=False).to(device)
+        in_len = enc["input_ids"].shape[1]
+        torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        with torch.inference_mode():
+            out = model.generate(**enc, max_new_tokens=96, do_sample=False, pad_token_id=tokenizer.pad_token_id)
+        torch.cuda.synchronize()
+        dt = time.perf_counter() - t0
+        latencies.append(dt)
+        gen_toks += int(out.shape[1] - in_len)
+
+    # Batch-16 throughput
+    batch16 = rendered * 4
+    enc16 = tokenizer(batch16, return_tensors="pt", padding=True, add_special_tokens=False).to(device)
+    in16 = enc16["input_ids"].shape[1]
+    torch.cuda.synchronize()
+    t0 = time.perf_counter()
+    with torch.inference_mode():
+        out16 = model.generate(**enc16, max_new_tokens=96, do_sample=False, pad_token_id=tokenizer.pad_token_id)
+    torch.cuda.synchronize()
+    dt16 = time.perf_counter() - t0
+    b16_toks = int(out16.shape[0] * (out16.shape[1] - in16))
+
+    res = {
+        "tag": tag,
+        "model": resolved,
+        "gpu": torch.cuda.get_device_name(0),
+        "single_req_mean_ms": round(sum(latencies) / len(latencies) * 1000, 1),
+        "single_req_p50_ms": round(sorted(latencies)[len(latencies) // 2] * 1000, 1),
+        "single_req_tok_per_s": round(gen_toks / sum(latencies), 1),
+        "batch16_elapsed_ms": round(dt16 * 1000, 1),
+        "batch16_tok_per_s": round(b16_toks / dt16, 1),
+        "batch16_req_per_s": round(16 / dt16, 2),
+    }
+    out_dir = Path("/mnt/halo/evals") / tag
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "serving_latency.json").write_text(json.dumps(res, indent=2) + "\n")
+    volume.commit()
+    print(f"=== SERVING LATENCY ({tag}) ===\n" + json.dumps(res, indent=2), flush=True)
+    return res
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=1800,
+)
+def evaluate_portfolio_math(
+    model_path: str,
+    tag: str,
+    cases_path: str = "/workspace/experiments/ministral-portfolio-agent/data/portfolio_math_60.jsonl",
+    batch_size: int = 16,
+    seed: int = 42,
+) -> dict:
+    """Run 60-case PortfolioMath & Parallel Multi-Tool benchmark on 1x H100."""
+    _ensure_dirs()
+    volume.reload()
+    out_dir = Path("/mnt/halo/evals") / tag
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / f"portfolio_math_seed_{seed}.json"
+
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/eval_portfolio_math.py",
+            "--model",
+            model_path,
+            "--cases",
+            cases_path,
+            "--batch-size",
+            str(batch_size),
+            "--seed",
+            str(seed),
+            "--out",
+            str(out_file),
+        ]
+    )
+    volume.commit()
+    summary = json.loads(out_file.read_text())["summary"]
+    (out_dir / "portfolio_math_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    volume.commit()
+    print(f"=== PORTFOLIO-MATH-60 SUMMARY ({tag}) ===\n" + json.dumps(summary, indent=2), flush=True)
+    return summary
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_sft_v3(general_replay_rows: int = 1500) -> dict:
+    """Build Setova-v3 SFT mixture (19,817 zero-leak rows) and train Full BF16 SFT on 4x H100."""
+    import random
+    from datasets import Dataset, DatasetDict, load_dataset
+
+    _ensure_dirs()
+    volume.reload()
+
+    mixed_dir = Path("/mnt/halo/datasets/v3/sft_v3_mixed")
+    if not mixed_dir.exists():
+        def _load_jsonl(path: str) -> list[dict]:
+            return [json.loads(l) for l in Path(path).read_text().splitlines() if l.strip()]
+
+        core_train = _load_jsonl("/mnt/halo/datasets/v1/train_sft.jsonl")
+        hard_train = _load_jsonl("/mnt/halo/datasets/v1/hard_train_sft.jsonl")
+        persona_train = _load_jsonl("/mnt/halo/datasets/v2/persona_train_sft.jsonl")
+        pm_train = _load_jsonl("/mnt/halo/datasets/v3/portfolio_math_train_sft.jsonl")
+        toolace_clean = _load_jsonl("/mnt/halo/datasets/v3/toolace_sft_clean.jsonl")
+        val_rows = _load_jsonl("/mnt/halo/datasets/v1/validation_sft.jsonl")
+
+        combined_train = [
+            {"prompt": json.dumps(r["prompt"], ensure_ascii=False), "tools": json.dumps(r["tools"], ensure_ascii=False)}
+            for r in (core_train + hard_train + persona_train + pm_train + toolace_clean)
+        ]
+        val_clean = [
+            {"prompt": json.dumps(r["prompt"], ensure_ascii=False), "tools": json.dumps(r["tools"], ensure_ascii=False)}
+            for r in val_rows
+        ]
+
+        uc = load_dataset("HuggingFaceH4/ultrachat_200k", split="train_sft")
+        uc = uc.shuffle(seed=42).select(range(min(general_replay_rows * 2, len(uc))))
+        added = 0
+        for row in uc:
+            msgs = row.get("messages") or []
+            if len(msgs) < 2 or msgs[0].get("role") != "user" or msgs[-1].get("role") != "assistant":
+                continue
+            if any(not isinstance(m.get("content"), str) or not m["content"].strip() for m in msgs):
+                continue
+            if sum(len(m["content"]) for m in msgs) > 8000:
+                continue
+            clean = [{"role": "system", "content": "You are a helpful, concise, and accurate assistant."}] + [
+                {"role": m["role"], "content": m["content"].strip()} for m in msgs
+            ]
+            combined_train.append({"prompt": json.dumps(clean, ensure_ascii=False), "tools": None})
+            added += 1
+            if added >= general_replay_rows:
+                break
+
+        rng = random.Random(42)
+        rng.shuffle(combined_train)
+        print(
+            f"Built Setova-v3 SFT dataset: total={len(combined_train)} "
+            f"(core={len(core_train)}, hard={len(hard_train)}, persona={len(persona_train)}, "
+            f"pm={len(pm_train)}, toolace_clean={len(toolace_clean)}, ultrachat={added}), val={len(val_clean)}",
+            flush=True,
+        )
+        DatasetDict(
+            {"train": Dataset.from_list(combined_train), "validation": Dataset.from_list(val_clean)}
+        ).save_to_disk(str(mixed_dir))
+        volume.commit()
+
+    _run(
+        [
+            "torchrun",
+            "--nproc_per_node=4",
+            "scripts/training/sft.py",
+            "experiments/ministral-portfolio-agent/configs/sft_ministral3_8b_v3.yaml",
+        ]
+    )
+    volume.commit()
+    ckpt_root = Path("/mnt/halo/checkpoints/setova-ministral3-8b-sft-v3")
+    files = sorted(p.name for p in ckpt_root.iterdir()) if ckpt_root.exists() else []
+    print("SFT-v3 output contents:", files, flush=True)
+    return {"status": "ok", "output_dir": str(ckpt_root), "files": files}
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_smpo_v6() -> dict:
+    """Build SMPO-v6 dataset (anti-duplicate-loop + PortfolioMath + balanced BFCL/crypto) and train on 4x H100."""
+    sys.path.insert(0, "/workspace/experiments/ministral-portfolio-agent")
+    from eval_suite import resolve_model_path
+
+    _ensure_dirs()
+    volume.reload()
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/build_smpo_v6.py",
+            "--core-sft",
+            "/mnt/halo/datasets/v1/train_sft.jsonl",
+            "--hard-sft",
+            "/mnt/halo/datasets/v1/hard_train_sft.jsonl",
+            "--persona-sft",
+            "/mnt/halo/datasets/v2/persona_train_sft.jsonl",
+            "--pm-sft",
+            "/mnt/halo/datasets/v3/portfolio_math_train_sft.jsonl",
+            "--out-dir",
+            "/mnt/halo/datasets/v3/smpo_v6_balanced",
+        ]
+    )
+    volume.commit()
+    sft_v3_ckpt = resolve_model_path("/mnt/halo/checkpoints/setova-ministral3-8b-sft-v3")
+    print("Resolved SFT-v3 checkpoint for SMPO-v6:", sft_v3_ckpt, flush=True)
+    _run(
+        [
+            "torchrun",
+            "--nproc_per_node=4",
+            "scripts/training/preference/smpo.py",
+            "experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b_v6.yaml",
+            f"--model_name_or_path={sft_v3_ckpt}",
+        ]
+    )
+    volume.commit()
+    return json.loads(Path("/mnt/halo/datasets/v3/smpo_v6_balanced/smpo_v6_summary.json").read_text())
+
+
 @app.local_entrypoint()
 def main(
     action: str = "phase2_all",
@@ -937,5 +1241,54 @@ def main(
         print("=== SMPO-V5 HARD-120 ===", json.dumps(hard_c.get(), indent=2), flush=True)
         print("=== SMPO-V5 BFCL-V3 ===", json.dumps(bfcl_c.get(), indent=2), flush=True)
         print("=== SMPO-V5 PERSONAS-60 ===", json.dumps(pers_c.get(), indent=2), flush=True)
+    elif action == "quick_ext_benchmark":
+        smpo5 = "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v5"
+        bf_base = evaluate_bfcl_extended.spawn(MODEL_ID, "base-ministral3-8b", batch_size=batch_size)
+        bf_v5 = evaluate_bfcl_extended.spawn(smpo5, "setova-smpo-v5-ministral3-8b", batch_size=batch_size)
+        p_v5_42 = evaluate_personas.spawn(smpo5, "setova-smpo-v5-ministral3-8b", seed=42)
+        p_v5_43 = evaluate_personas.spawn(smpo5, "setova-smpo-v5-ministral3-8b", seed=43)
+        p_v5_44 = evaluate_personas.spawn(smpo5, "setova-smpo-v5-ministral3-8b", seed=44)
+        lat_v5 = benchmark_serving_latency.spawn(smpo5, "setova-smpo-v5-ministral3-8b")
+        print("=== EXT BFCL BASE ===", json.dumps(bf_base.get(), indent=2), flush=True)
+        print("=== EXT BFCL SMPO-V5 ===", json.dumps(bf_v5.get(), indent=2), flush=True)
+        print("=== PERSONAS-60 SMPO-V5 S42 ===", json.dumps(p_v5_42.get(), indent=2), flush=True)
+        print("=== PERSONAS-60 SMPO-V5 S43 ===", json.dumps(p_v5_43.get(), indent=2), flush=True)
+        print("=== PERSONAS-60 SMPO-V5 S44 ===", json.dumps(p_v5_44.get(), indent=2), flush=True)
+        print("=== LATENCY SMPO-V5 ===", json.dumps(lat_v5.get(), indent=2), flush=True)
+    elif action == "eval_pm_baselines":
+        smpo5 = "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v5"
+        c_base = evaluate_portfolio_math.spawn(MODEL_ID, "base-ministral3-8b")
+        c_v5 = evaluate_portfolio_math.spawn(smpo5, "setova-smpo-v5-ministral3-8b")
+        print("=== PM-60 BASE ===", json.dumps(c_base.get(), indent=2), flush=True)
+        print("=== PM-60 SMPO-V5 ===", json.dumps(c_v5.get(), indent=2), flush=True)
+    elif action == "run_setova_v3_pipeline":
+        sft_out = train_sft_v3.remote()
+        print("=== SFT-V3 DONE ===", json.dumps(sft_out, indent=2), flush=True)
+        smpo_out = train_smpo_v6.remote()
+        print("=== SMPO-V6 DONE ===", json.dumps(smpo_out, indent=2), flush=True)
+        ckpt = "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v6"
+        tag_v6 = "setova-smpo-v6-ministral3-8b"
+        core_c = evaluate_suite_parallel.spawn(
+            model_path=ckpt, tag=tag_v6, batch_size=batch_size,
+            cases_path="/mnt/halo/datasets/v1/test_cases.jsonl", suite_prefix="core", run_general=True,
+        )
+        hard_c = evaluate_suite_parallel.spawn(
+            model_path=ckpt, tag=tag_v6, batch_size=batch_size,
+            cases_path="/mnt/halo/datasets/v1/hard_test_cases.jsonl", suite_prefix="hard120", run_general=False,
+        )
+        bfcl_c = evaluate_bfcl.spawn(model_path=ckpt, tag=tag_v6, batch_size=batch_size)
+        bfcl_ext_c = evaluate_bfcl_extended.spawn(model_path=ckpt, tag=tag_v6, batch_size=batch_size)
+        p42_c = evaluate_personas.spawn(model_path=ckpt, tag=tag_v6, seed=42)
+        p43_c = evaluate_personas.spawn(model_path=ckpt, tag=tag_v6, seed=43)
+        p44_c = evaluate_personas.spawn(model_path=ckpt, tag=tag_v6, seed=44)
+        pm_c = evaluate_portfolio_math.spawn(model_path=ckpt, tag=tag_v6, seed=42)
+        print("=== SMPO-V6 CORE-300 + GENERAL ===", json.dumps(core_c.get(), indent=2), flush=True)
+        print("=== SMPO-V6 HARD-120 ===", json.dumps(hard_c.get(), indent=2), flush=True)
+        print("=== SMPO-V6 BFCL-V3 CORE ===", json.dumps(bfcl_c.get(), indent=2), flush=True)
+        print("=== SMPO-V6 BFCL-V3 EXT ===", json.dumps(bfcl_ext_c.get(), indent=2), flush=True)
+        print("=== SMPO-V6 PERSONAS S42 ===", json.dumps(p42_c.get(), indent=2), flush=True)
+        print("=== SMPO-V6 PERSONAS S43 ===", json.dumps(p43_c.get(), indent=2), flush=True)
+        print("=== SMPO-V6 PERSONAS S44 ===", json.dumps(p44_c.get(), indent=2), flush=True)
+        print("=== SMPO-V6 PORTFOLIO-MATH-60 ===", json.dumps(pm_c.get(), indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")

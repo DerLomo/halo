@@ -1,0 +1,53 @@
+# Stage-1 Full BF16 SFT-v3 — Setova-Ministral-3-8B v3 (4x H100 FSDP2)
+# 19,817 zero-leak verified rows:
+#   - 9,000 Core-Train (15 archetypes, Firecrawl-grounded)
+#   - 2,400 Hard-Train (8 adversarial/compositional OOD categories)
+#   - 3,200 Multi-Persona 2-3 Turn Stateful Train (strictly disjoint tokens, incl. 400 crypto Q&A abstention)
+#   - 2,400 PortfolioMath & Parallel Multi-Tool Train (strictly disjoint from PortfolioMath-60)
+#   - 1,317 Pedantic-Free Clean Team-ACE/ToolACE (767 positive + 550 true-irrelevance; zero pedantic refusals!)
+#   - 1,500 Public UltraChat general instruction replay (tools=None)
+
+model_name_or_path: mistralai/Ministral-3-8B-Instruct-2512-BF16
+model_revision: fb3313d27dd71163eb24636a1845883489b542f2
+use_liger_kernel: false
+
+dataset:
+  - /mnt/halo/datasets/v3/sft_v3_mixed
+conversation_field: prompt
+tools_field: tools
+
+assistant_message_template: "[/INST]"
+train_on_completions_only: true
+
+use_peft: false
+
+per_device_train_batch_size: 2
+per_device_eval_batch_size: 2
+gradient_accumulation_steps: 4        # 2 x 4 x 4 GPUs = 32-row effective batch
+num_train_epochs: 1.0                 # ~619 optimizer steps
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+learning_rate: 1.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 40
+max_grad_norm: 1.0
+seed: 42
+
+max_length: 4096
+packing: false
+
+output_dir: /mnt/halo/checkpoints/setova-ministral3-8b-sft-v3
+eval_strategy: steps
+eval_steps: 120
+save_strategy: epoch
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 10
+logging_first_step: true
+log_decoded_samples: true
+report_to: none
+dataloader_num_workers: 4

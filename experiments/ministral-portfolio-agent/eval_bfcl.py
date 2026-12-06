@@ -31,6 +31,13 @@ DEFAULT_SPLITS = [
     ("irrelevance", "BFCL_v3_irrelevance.json", None),
 ]
 
+EXTENDED_SPLITS = [
+    ("parallel", "BFCL_v3_parallel.json", "possible_answer/BFCL_v3_parallel.json"),
+    ("parallel_multiple", "BFCL_v3_parallel_multiple.json", "possible_answer/BFCL_v3_parallel_multiple.json"),
+    ("live_multiple", "BFCL_v3_live_multiple.json", "possible_answer/BFCL_v3_live_multiple.json"),
+    ("live_irrelevance", "BFCL_v3_live_irrelevance.json", None),
+]
+
 TOOL_CALL_TOKEN = "[TOOL_CALLS]"
 ARGS_TOKEN = "[ARGS]"
 
@@ -181,11 +188,22 @@ def grade_bfcl_item(split_name: str, parsed: dict[str, Any], ground_truth: list[
     if len(calls) != len(ground_truth):
         return False, f"call_count_mismatch:{len(calls)}!={len(ground_truth)}"
 
-    # Match each ground truth entry (single-call for simple/multiple/live_simple)
-    for pred_call, exp_entry in zip(calls, ground_truth):
-        ok, reason = match_single_call(pred_call, exp_entry)
-        if not ok:
-            return False, reason
+    # Order-insensitive bipartite matching for parallel/parallel_multiple calls (per official BFCL v3 spec)
+    used: set[int] = set()
+    for exp_entry in ground_truth:
+        matched_idx = None
+        last_reason = "no_match"
+        for idx, pred_call in enumerate(calls):
+            if idx in used:
+                continue
+            ok, reason = match_single_call(pred_call, exp_entry)
+            if ok:
+                matched_idx = idx
+                break
+            last_reason = reason
+        if matched_idx is None:
+            return False, last_reason
+        used.add(matched_idx)
     return True, "ok"
 
 
@@ -223,12 +241,14 @@ def run_bfcl_eval(
     batch_size: int = 32,
     max_new_tokens: int = 256,
     max_items_per_split: int | None = None,
+    extended: bool = False,
 ) -> dict[str, Any]:
     import torch
 
     t0 = time.time()
+    splits = EXTENDED_SPLITS if extended else DEFAULT_SPLITS
     all_items: list[dict[str, Any]] = []
-    for split_name, q_file, ans_file in DEFAULT_SPLITS:
+    for split_name, q_file, ans_file in splits:
         all_items.extend(load_bfcl_split(split_name, q_file, ans_file, max_items=max_items_per_split))
 
     resolved = resolve_model_path(model_path)
@@ -298,7 +318,7 @@ def run_bfcl_eval(
     split_summary = {}
     total_passed = 0
     total_count = 0
-    for split_name, _, _ in DEFAULT_SPLITS:
+    for split_name, _, _ in splits:
         b = by_split[split_name]
         total_passed += b["passed"]
         total_count += b["total"]
@@ -313,7 +333,9 @@ def run_bfcl_eval(
     summary = {
         "model": model_path,
         "resolved_model": resolved,
-        "benchmark": "BFCL-v3 (simple + multiple + live_simple + irrelevance)",
+        "benchmark": "BFCL-v3 Extended (parallel + parallel_multiple + live_multiple + live_irrelevance)"
+        if extended
+        else "BFCL-v3 (simple + multiple + live_simple + irrelevance)",
         "total_passed": total_passed,
         "total": total_count,
         "micro_accuracy": round(total_passed / max(1, total_count), 4),
@@ -330,6 +352,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--max-new-tokens", type=int, default=256)
     parser.add_argument("--max-items-per-split", type=int, default=None)
+    parser.add_argument("--extended", action="store_true")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -338,6 +361,7 @@ def main() -> None:
         batch_size=args.batch_size,
         max_new_tokens=args.max_new_tokens,
         max_items_per_split=args.max_items_per_split,
+        extended=args.extended,
     )
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
