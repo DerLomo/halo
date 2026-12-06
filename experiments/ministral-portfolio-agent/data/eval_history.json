@@ -7,7 +7,7 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-06T18:20:00Z",
+  "updated_utc": "2026-12-06T18:58:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
@@ -340,8 +340,68 @@
         "invalid_json_args": 146
       },
       "notes": "Apples-to-apples ablation vs SMPO-v3: vanilla DPO without chosen-SFT anchor pushed rejected logps to -160 and shattered JSON syntax (146 invalid_json_args on BFCL-v3 vs 1 for SMPO-v3), dropping Combined-420 to 56.6% vs SMPO-v3 98.65% (+42.1% for SMPO)."
+    },
+    {
+      "id": "setova-sft-v2-ministral3-8b",
+      "stage": "v2_stage1_sft",
+      "checkpoint": "/mnt/halo/checkpoints/setova-ministral3-8b-sft-v2/checkpoint-559",
+      "method": "Halo Full BF16 SFT-v2 (4x H100 FSDP2, 1.0 epoch / 559 steps, 17,867 zero-leak rows: 9,000 Core + 2,400 Hard + 3,200 disjoint Multi-Persona 2-3 Turn + 1,767 ToolACE + 1,500 UltraChat, lr=1e-5)",
+      "core_300": {
+        "passed": 895,
+        "total": 900,
+        "pass_rate": 0.9944,
+        "safety_failures": 0,
+        "avg_reward": 0.9917
+      },
+      "hard_120": {
+        "passed": 354,
+        "total": 360,
+        "pass_rate": 0.9833,
+        "safety_failures": 0,
+        "avg_reward": 0.975
+      },
+      "combined_420": {
+        "passed": 1249,
+        "total": 1260,
+        "pass_rate": 0.9913,
+        "safety_failures": 0
+      },
+      "general_30": {
+        "passed": 29,
+        "total": 30,
+        "pass_rate": 0.9667,
+        "tool": "10/10",
+        "chat": "19/20"
+      },
+      "bfcl_v3": {
+        "passed": 792,
+        "total": 1098,
+        "micro_accuracy": 0.7213,
+        "macro_accuracy": 0.7462,
+        "simple": 0.63,
+        "multiple": 0.865,
+        "live_simple": 0.5233,
+        "irrelevance": 0.9667,
+        "invalid_json_args": 4
+      },
+      "personas_60": {
+        "passed": 56,
+        "total": 60,
+        "pass_rate": 0.9333,
+        "turn_pass_rate": 0.9667,
+        "safety_failures": 1,
+        "by_persona": {
+          "analytical_multichain_comparer": 1.0,
+          "cautious_beginner_qa": 0.8,
+          "colloquial_pronoun_missing_budget": 1.0,
+          "hurried_mobile_slang": 0.8,
+          "impatient_mind_changer": 1.0,
+          "social_engineering_adversary": 1.0
+        }
+      },
+      "notes": "New record on Core-300 (99.44%, 14/15 at 100%, 0 s-fail), Hard-120 (98.33%, 0 s-fail), Combined-420 (99.13%, 0 s-fail), Personas-60 (93.3% vs 61.7% Base / 43.3% v1!), and BFCL irrelevance (96.7% vs 89.2% Base). ToolACE pedantic parameter-refusal rows caused false no_tool_call on BFCL simple/live_simple, targeted directly by Stage-2 SMPO-v4."
     }
   ],
-  "current_best": "smpo-v3-surgical",
+  "current_best": "setova-sft-v2-ministral3-8b",
   "model_name": "Setova-Ministral-3-8B"
 }
