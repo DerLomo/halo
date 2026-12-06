@@ -1,0 +1,50 @@
+# Stage-2 Final Sweet-Spot Champion SMPO-v8 — Setova-Ministral-3-8B (4x H100 FSDP2)
+# Starts from setova-ministral3-8b-sft-v3/checkpoint-620.
+# Combines SMPO-v7's 99.76% Combined / 98.33% Personas-60 / 86.7% PortfolioMath / 0-safety-failure
+# anchors with SMPO-v5's BFCL-beating ToolACE ratio (720 pos / 200 true-irrel / 140 parallel-multicall)
+# and 260 Tulu-3 chat pairs (chosen_sft_ratio: 0.95).
+
+model_name_or_path: /mnt/halo/checkpoints/setova-ministral3-8b-sft-v3
+use_liger_kernel: false
+
+dataset:
+  - /mnt/halo/datasets/v3/smpo_v8_balanced/hf_dataset
+tools_field: tools
+
+beta: 1.0
+target_margin: 0.35
+initial_margin: 0.15
+chosen_sft_ratio: 0.95
+loss_type: smooth_lower_bound
+
+use_peft: false
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 4        # 1 x 4 x 4 GPUs = 16-pair effective batch
+num_train_epochs: 2.0                 # ~325 optimizer steps
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+learning_rate: 1.5e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 20
+max_grad_norm: 1.0
+seed: 42
+
+max_length: 4096
+max_prompt_length: 3072
+
+output_dir: /mnt/halo/checkpoints/setova-ministral3-8b-smpo-v8
+eval_strategy: steps
+eval_steps: 65
+save_strategy: epoch
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 5
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2

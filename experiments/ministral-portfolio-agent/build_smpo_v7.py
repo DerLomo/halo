@@ -95,6 +95,7 @@ def build_v7_extra_pairs(
     hard_sft_path: str,
     persona_sft_path: str,
     pm_sft_path: str,
+    n_dup: int = 60,
     seed: int = 20261213,
 ) -> list[dict[str, Any]]:
     rng = random.Random(seed)
@@ -111,10 +112,10 @@ def build_v7_extra_pairs(
     for arr in (core_rows, hard_rows, persona_rows, pm_rows):
         rng.shuffle(arr)
 
-    # 1. Anti-duplicate-call loop (60 surgical pairs — kills identical-call spam without hurting BFCL parallel_multiple!)
+    # 1. Anti-duplicate-call loop (surgical pairs — kills identical-call spam without hurting BFCL parallel_multiple!)
     dup_cnt = 0
     for r in persona_rows:
-        if dup_cnt >= 60:
+        if dup_cnt >= n_dup:
             break
         if r.get("archetype") not in ("train_beginner_qa_plus_tools", "train_colloquial_distractor"):
             continue
@@ -308,12 +309,17 @@ def main() -> None:
     parser.add_argument("--persona-sft", required=True)
     parser.add_argument("--pm-sft", required=True)
     parser.add_argument("--out-dir", required=True)
-    parser.add_argument("--grpo-out-dir", required=True)
+    parser.add_argument("--grpo-out-dir", default=None)
+    parser.add_argument("--n-pos", type=int, default=450)
+    parser.add_argument("--n-irrel", type=int, default=320)
+    parser.add_argument("--n-par", type=int, default=120)
+    parser.add_argument("--n-tulu", type=int, default=200)
+    parser.add_argument("--n-dup", type=int, default=60)
     parser.add_argument("--seed", type=int, default=20261213)
     args = parser.parse_args()
 
-    toolace_pairs = build_toolace_preference_pairs(n_positive_vs_refusal=450, n_true_irrelevance=320, seed=args.seed)
-    parallel_pairs = build_toolace_parallel_pairs(n_pairs=120, seed=args.seed)
+    toolace_pairs = build_toolace_preference_pairs(n_positive_vs_refusal=args.n_pos, n_true_irrelevance=args.n_irrel, seed=args.seed)
+    parallel_pairs = build_toolace_parallel_pairs(n_pairs=args.n_par, seed=args.seed)
     crypto_pairs = build_crypto_and_persona_pairs(
         core_sft_path=args.core_sft,
         hard_sft_path=args.hard_sft,
@@ -325,9 +331,10 @@ def main() -> None:
         hard_sft_path=args.hard_sft,
         persona_sft_path=args.persona_sft,
         pm_sft_path=args.pm_sft,
+        n_dup=args.n_dup,
         seed=args.seed,
     )
-    general_pairs = build_tulu_general_pairs(n_pairs=200, seed=args.seed)
+    general_pairs = build_tulu_general_pairs(n_pairs=args.n_tulu, seed=args.seed)
 
     all_pairs = toolace_pairs + parallel_pairs + crypto_pairs + extra_pairs + general_pairs
     rng = random.Random(args.seed)
@@ -337,7 +344,7 @@ def main() -> None:
     val_pairs = all_pairs[:val_n]
     train_pairs = all_pairs[val_n:]
 
-    # 1. Save SMPO-v7 dataset
+    # 1. Save SMPO dataset
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     t_path = out_dir / "train.jsonl"
@@ -346,26 +353,27 @@ def main() -> None:
     v_path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in val_pairs) + "\n")
     load_dataset("json", data_files={"train": str(t_path), "validation": str(v_path)}).save_to_disk(str(out_dir / "hf_dataset"))
 
-    # 2. Save exact matched Offline GRPO dataset ({prompt, completions: [chosen, rejected], rewards: [1.0, -1.0], tools})
-    g_dir = Path(args.grpo_out_dir)
-    g_dir.mkdir(parents=True, exist_ok=True)
+    # 2. Optional Offline GRPO export
+    if args.grpo_out_dir:
+        g_dir = Path(args.grpo_out_dir)
+        g_dir.mkdir(parents=True, exist_ok=True)
 
-    def _to_grpo(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        return [
-            {
-                "prompt": r["prompt"],
-                "completions": [r["chosen"], r["rejected"]],
-                "rewards": [1.0, -1.0],
-                "tools": r["tools"],
-            }
-            for r in rows
-        ]
+        def _to_grpo(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+            return [
+                {
+                    "prompt": r["prompt"],
+                    "completions": [r["chosen"], r["rejected"]],
+                    "rewards": [1.0, -1.0],
+                    "tools": r["tools"],
+                }
+                for r in rows
+            ]
 
-    gt_path = g_dir / "train.jsonl"
-    gv_path = g_dir / "validation.jsonl"
-    gt_path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in _to_grpo(train_pairs)) + "\n")
-    gv_path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in _to_grpo(val_pairs)) + "\n")
-    load_dataset("json", data_files={"train": str(gt_path), "validation": str(gv_path)}).save_to_disk(str(g_dir / "hf_dataset"))
+        gt_path = g_dir / "train.jsonl"
+        gv_path = g_dir / "validation.jsonl"
+        gt_path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in _to_grpo(train_pairs)) + "\n")
+        gv_path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in _to_grpo(val_pairs)) + "\n")
+        load_dataset("json", data_files={"train": str(gt_path), "validation": str(gv_path)}).save_to_disk(str(g_dir / "hf_dataset"))
 
     summary = {
         "total_pairs": len(all_pairs),

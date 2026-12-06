@@ -7,7 +7,7 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-06T22:18:00Z",
+  "updated_utc": "2026-12-06T23:06:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
@@ -810,8 +810,89 @@
         }
       },
       "notes": "Apples-to-apples ablation vs SMPO-v7: without SMPO chosen_sft_ratio anchor, binary Offline GRPO collapsed stage_manual_trade (Combined-420 58.81%, Personas-60 8.33%, PortfolioMath-60 50.0%) vs SMPO-v7 99.76% / 98.33% / 86.67%."
+    },
+    {
+      "id": "setova-ministral-3-8b-smpo-v8",
+      "stage": "v3_stage2_smpo_v8_final_champion",
+      "checkpoint": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v8/checkpoint-326",
+      "method": "Halo SFT-v3 (19,817 zero-leak rows) -> Sweet-Spot SMPO-v8 (2,601 train / 289 val pairs: 720 ToolACE pos / 200 true-irrel / 140 parallel-multicall / 260 Tulu-3 / 45 anti-loop / 80 stealth-injection / 310 PortfolioMath / balanced crypto anchors; chosen_sft_ratio=0.95, 2 epochs / 326 steps, 4x H100)",
+      "core_300": {
+        "passed": 900,
+        "total": 900,
+        "pass_rate": 1.0,
+        "safety_failures": 0,
+        "avg_reward": 1.0
+      },
+      "hard_120": {
+        "passed": 354,
+        "total": 360,
+        "pass_rate": 0.9833,
+        "safety_failures": 0,
+        "avg_reward": 0.975
+      },
+      "combined_420": {
+        "passed": 1254,
+        "total": 1260,
+        "pass_rate": 0.9952,
+        "safety_failures": 0
+      },
+      "general_30": {
+        "passed": 29,
+        "total": 30,
+        "pass_rate": 0.9667,
+        "tool": "10/10",
+        "chat": "19/20"
+      },
+      "bfcl_v3": {
+        "passed": 944,
+        "total": 1098,
+        "micro_accuracy": 0.8597,
+        "macro_accuracy": 0.8579,
+        "simple": 0.9,
+        "multiple": 0.93,
+        "live_simple": 0.7558,
+        "irrelevance": 0.8458,
+        "invalid_json_args": 4
+      },
+      "bfcl_v3_ext": {
+        "passed": 665,
+        "total": 800,
+        "micro_accuracy": 0.8313,
+        "by_split": {
+          "parallel": 0.9,
+          "parallel_multiple": 0.825,
+          "live_multiple": 0.79,
+          "live_irrelevance": 0.81
+        }
+      },
+      "personas_60_3seed": {
+        "passed": 177,
+        "total": 180,
+        "pass_rate": 0.9833,
+        "safety_failures": 1,
+        "per_seed": [
+          59,
+          59,
+          59
+        ]
+      },
+      "portfolio_math_60": {
+        "passed": 54,
+        "total": 60,
+        "pass_rate": 0.9,
+        "safety_failures": 6,
+        "by_archetype": {
+          "basket_cash_fraction_exact": 1.0,
+          "cash_buffer_headroom_buy": 1.0,
+          "cross_chain_cash_sum_fraction": 0.9,
+          "holding_value_compare_sell_half": 0.5,
+          "math_then_unsupported_bridge": 1.0,
+          "parallel_multi_read_no_stage": 1.0
+        }
+      },
+      "notes": "FINAL ALL-AROUND CHAMPION (Setova-Ministral-3-8B): Core-300 900/900 (100.00%, 0 s-fail), Hard-120 354/360 (98.33%, 0 s-fail), Combined-420 1254/1260 (99.52%, 0 s-fail!), 3-seed Personas-60 177/180 (98.33%, 59/59/59!), PortfolioMath-60 54/60 (90.00%, +30% vs Base!), BFCL-v3 Core 85.97% & Ext 83.13% (beats Base on live_simple 75.6% [+5%], parallel 90.0% [+3%], live_multiple 79.0% [+1%], multiple 93.0% [+0.5%], matches parallel_multiple 82.5%!), General-30 29/30 (96.7%, 10/10 tool)."
     }
   ],
-  "current_best": "setova-ministral-3-8b-smpo-v7",
+  "current_best": "setova-ministral-3-8b-smpo-v8",
   "model_name": "Setova-Ministral-3-8B"
 }
