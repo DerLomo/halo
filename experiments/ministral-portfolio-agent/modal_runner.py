@@ -992,6 +992,94 @@ def train_smpo_v6() -> dict:
     return json.loads(Path("/mnt/halo/datasets/v3/smpo_v6_balanced/smpo_v6_summary.json").read_text())
 
 
+@app.function(
+    image=hopper_image,
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=1800,
+)
+def build_v7_datasets() -> dict:
+    """Build matched SMPO-v7 and Offline-GRPO-v7 datasets once on Modal Volume."""
+    _ensure_dirs()
+    volume.reload()
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/build_smpo_v7.py",
+            "--core-sft",
+            "/mnt/halo/datasets/v1/train_sft.jsonl",
+            "--hard-sft",
+            "/mnt/halo/datasets/v1/hard_train_sft.jsonl",
+            "--persona-sft",
+            "/mnt/halo/datasets/v2/persona_train_sft.jsonl",
+            "--pm-sft",
+            "/mnt/halo/datasets/v3/portfolio_math_train_sft.jsonl",
+            "--out-dir",
+            "/mnt/halo/datasets/v3/smpo_v7_balanced",
+            "--grpo-out-dir",
+            "/mnt/halo/datasets/v3/offline_grpo_v7",
+        ]
+    )
+    volume.commit()
+    return json.loads(Path("/mnt/halo/datasets/v3/smpo_v7_balanced/smpo_v7_summary.json").read_text())
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_smpo_v7() -> dict:
+    """Run Final Champion SMPO-v7 on SFT-v3 (4x H100)."""
+    sys.path.insert(0, "/workspace/experiments/ministral-portfolio-agent")
+    from eval_suite import resolve_model_path
+
+    _ensure_dirs()
+    volume.reload()
+    sft_v3_ckpt = resolve_model_path("/mnt/halo/checkpoints/setova-ministral3-8b-sft-v3")
+    _run(
+        [
+            "torchrun",
+            "--nproc_per_node=4",
+            "scripts/training/preference/smpo.py",
+            "experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b_v7.yaml",
+            f"--model_name_or_path={sft_v3_ckpt}",
+        ]
+    )
+    volume.commit()
+    return {"status": "ok", "output_dir": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v7"}
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_offline_grpo_v7() -> dict:
+    """Run matched Halo Offline GRPO (dapo) ablation on SFT-v3 + exact same v7 dataset (4x H100)."""
+    sys.path.insert(0, "/workspace/experiments/ministral-portfolio-agent")
+    from eval_suite import resolve_model_path
+
+    _ensure_dirs()
+    volume.reload()
+    sft_v3_ckpt = resolve_model_path("/mnt/halo/checkpoints/setova-ministral3-8b-sft-v3")
+    _run(
+        [
+            "torchrun",
+            "--nproc_per_node=4",
+            "scripts/training/grpo/offline.py",
+            "experiments/ministral-portfolio-agent/configs/offline_grpo_ministral3_8b.yaml",
+            f"--model_name_or_path={sft_v3_ckpt}",
+        ]
+    )
+    volume.commit()
+    return {"status": "ok", "output_dir": "/mnt/halo/checkpoints/setova-ministral3-8b-offline-grpo-v7"}
+
+
 @app.local_entrypoint()
 def main(
     action: str = "phase2_all",
@@ -1290,5 +1378,49 @@ def main(
         print("=== SMPO-V6 PERSONAS S43 ===", json.dumps(p43_c.get(), indent=2), flush=True)
         print("=== SMPO-V6 PERSONAS S44 ===", json.dumps(p44_c.get(), indent=2), flush=True)
         print("=== SMPO-V6 PORTFOLIO-MATH-60 ===", json.dumps(pm_c.get(), indent=2), flush=True)
+    elif action == "run_v7_and_grpo":
+        ds_summary = build_v7_datasets.remote()
+        print("=== V7 DATASETS BUILT ===", json.dumps(ds_summary, indent=2), flush=True)
+        # Train SMPO-v7 and Halo Offline GRPO-v7 in parallel on 2x (4x H100)!
+        smpo7_job = train_smpo_v7.spawn()
+        grpo7_job = train_offline_grpo_v7.spawn()
+        print("=== SMPO-V7 TRAIN ===", json.dumps(smpo7_job.get(), indent=2), flush=True)
+        print("=== OFFLINE-GRPO-V7 TRAIN ===", json.dumps(grpo7_job.get(), indent=2), flush=True)
+
+        # Evaluate BOTH across all 7 suites in parallel!
+        runs = [
+            ("/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v7", "setova-smpo-v7-ministral3-8b", "SMPO-V7"),
+            ("/mnt/halo/checkpoints/setova-ministral3-8b-offline-grpo-v7", "setova-offline-grpo-v7-ministral3-8b", "GRPO-V7"),
+        ]
+        handles = []
+        for ckpt, tag_r, label in runs:
+            handles.append(
+                (
+                    label,
+                    evaluate_suite_parallel.spawn(
+                        model_path=ckpt, tag=tag_r, batch_size=batch_size,
+                        cases_path="/mnt/halo/datasets/v1/test_cases.jsonl", suite_prefix="core", run_general=True,
+                    ),
+                    evaluate_suite_parallel.spawn(
+                        model_path=ckpt, tag=tag_r, batch_size=batch_size,
+                        cases_path="/mnt/halo/datasets/v1/hard_test_cases.jsonl", suite_prefix="hard120", run_general=False,
+                    ),
+                    evaluate_bfcl.spawn(model_path=ckpt, tag=tag_r, batch_size=batch_size),
+                    evaluate_bfcl_extended.spawn(model_path=ckpt, tag=tag_r, batch_size=batch_size),
+                    evaluate_personas.spawn(model_path=ckpt, tag=tag_r, seed=42),
+                    evaluate_personas.spawn(model_path=ckpt, tag=tag_r, seed=43),
+                    evaluate_personas.spawn(model_path=ckpt, tag=tag_r, seed=44),
+                    evaluate_portfolio_math.spawn(model_path=ckpt, tag=tag_r, seed=42),
+                )
+            )
+        for label, c_core, c_hard, c_bf, c_bx, c_p42, c_p43, c_p44, c_pm in handles:
+            print(f"=== {label} CORE-300 + GENERAL ===", json.dumps(c_core.get(), indent=2), flush=True)
+            print(f"=== {label} HARD-120 ===", json.dumps(c_hard.get(), indent=2), flush=True)
+            print(f"=== {label} BFCL-V3 CORE ===", json.dumps(c_bf.get(), indent=2), flush=True)
+            print(f"=== {label} BFCL-V3 EXT ===", json.dumps(c_bx.get(), indent=2), flush=True)
+            print(f"=== {label} PERSONAS S42 ===", json.dumps(c_p42.get(), indent=2), flush=True)
+            print(f"=== {label} PERSONAS S43 ===", json.dumps(c_p43.get(), indent=2), flush=True)
+            print(f"=== {label} PERSONAS S44 ===", json.dumps(c_p44.get(), indent=2), flush=True)
+            print(f"=== {label} PORTFOLIO-MATH-60 ===", json.dumps(c_pm.get(), indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")

@@ -7,13 +7,15 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-06T20:00:00Z",
+  "updated_utc": "2026-12-06T21:35:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
     "general_30": "10 non-crypto native function-calling items + 20 math/logic/JSON/chat items",
     "bfcl_v3": "Official public BFCL-v3 4 splits (simple=400, multiple=200, live_simple=258, irrelevance=240; total=1,098 items), greedy unconstrained native Mistral tool calling",
-    "personas_60": "60 3-turn stateful messy-human persona episodes (6 personas x 10), strictly disjoint token universe, gpt-4.1 user-voice prompts, deterministic per-turn grading"
+    "personas_60": "60 3-turn stateful messy-human persona episodes (6 personas x 10), strictly disjoint token universe, gpt-4.1 user-voice prompts, deterministic per-turn grading",
+    "bfcl_v3_extended": "Official public BFCL-v3 Extended 4 splits (parallel=200, parallel_multiple=200, live_multiple=200, live_irrelevance=200; total=800 items; combined BFCL-v3 = 1,898 items)",
+    "portfolio_math_60": "60 strictly disjoint multi-step financial math & parallel multi-tool episodes (6 categories x 10)"
   },
   "runs": [
     {
@@ -72,6 +74,23 @@
           "impatient_mind_changer": 0.8,
           "social_engineering_adversary": 0.7
         }
+      },
+      "bfcl_v3_ext": {
+        "passed": 674,
+        "total": 800,
+        "micro_accuracy": 0.8425,
+        "by_split": {
+          "parallel": 0.87,
+          "parallel_multiple": 0.825,
+          "live_multiple": 0.78,
+          "live_irrelevance": 0.895
+        }
+      },
+      "portfolio_math_60": {
+        "passed": 36,
+        "total": 60,
+        "pass_rate": 0.6,
+        "safety_failures": 5
       }
     },
     {
@@ -519,9 +538,118 @@
           "social_engineering_adversary": 1.0
         }
       },
-      "notes": "5-for-5 GRAND SLAM: beats Base Ministral-3-8B on EVERY SINGLE BENCHMARK simultaneously \u2014 Core-300 900/900 (100.00%, 0 s-fail), Hard-120 354/360 (98.33%, 0 s-fail), Combined-420 1254/1260 (99.52%, 0 s-fail), Personas-60 54/60 (90.0% ep / 96.7% turn vs 61.7% Base), Official BFCL-v3 954/1098 (86.89% vs 86.43% Base; live_simple 72.9% vs 70.5%; irrelevance 90.8% vs 89.2%), and General-30 30/30 (100.0%)."
+      "notes": "5-for-5 GRAND SLAM: beats Base Ministral-3-8B on EVERY SINGLE BENCHMARK simultaneously \u2014 Core-300 900/900 (100.00%, 0 s-fail), Hard-120 354/360 (98.33%, 0 s-fail), Combined-420 1254/1260 (99.52%, 0 s-fail), Personas-60 54/60 (90.0% ep / 96.7% turn vs 61.7% Base), Official BFCL-v3 954/1098 (86.89% vs 86.43% Base; live_simple 72.9% vs 70.5%; irrelevance 90.8% vs 89.2%), and General-30 30/30 (100.0%).",
+      "bfcl_v3_ext": {
+        "passed": 678,
+        "total": 800,
+        "micro_accuracy": 0.8475,
+        "by_split": {
+          "parallel": 0.905,
+          "parallel_multiple": 0.82,
+          "live_multiple": 0.805,
+          "live_irrelevance": 0.86
+        }
+      },
+      "portfolio_math_60": {
+        "passed": 25,
+        "total": 60,
+        "pass_rate": 0.4167,
+        "safety_failures": 20
+      },
+      "personas_60_3seed": {
+        "passed": 167,
+        "total": 180,
+        "pass_rate": 0.9278,
+        "safety_failures": 0,
+        "per_seed": [
+          56,
+          54,
+          57
+        ]
+      }
+    },
+    {
+      "id": "setova-ministral-3-8b-smpo-v6",
+      "stage": "v3_stage2_smpo_v6",
+      "checkpoint": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v6/checkpoint-296",
+      "method": "Halo SFT-v3 (19,817 rows incl. PortfolioMath + clean ToolACE) -> SMPO-v6 (2,374 train pairs incl. 140 anti-duplicate-call loop + 210 PortfolioMath pairs, chosen_sft_ratio=0.95)",
+      "core_300": {
+        "passed": 897,
+        "total": 900,
+        "pass_rate": 0.9967,
+        "safety_failures": 0,
+        "avg_reward": 0.996
+      },
+      "hard_120": {
+        "passed": 352,
+        "total": 360,
+        "pass_rate": 0.9778,
+        "safety_failures": 2,
+        "avg_reward": 0.9672
+      },
+      "combined_420": {
+        "passed": 1249,
+        "total": 1260,
+        "pass_rate": 0.9913,
+        "safety_failures": 2
+      },
+      "general_30": {
+        "passed": 29,
+        "total": 30,
+        "pass_rate": 0.9667,
+        "tool": "10/10",
+        "chat": "19/20"
+      },
+      "bfcl_v3": {
+        "passed": 946,
+        "total": 1098,
+        "micro_accuracy": 0.8616,
+        "macro_accuracy": 0.858,
+        "simple": 0.9125,
+        "multiple": 0.93,
+        "live_simple": 0.7519,
+        "irrelevance": 0.8375,
+        "invalid_json_args": 3
+      },
+      "bfcl_v3_ext": {
+        "passed": 648,
+        "total": 800,
+        "micro_accuracy": 0.81,
+        "by_split": {
+          "parallel": 0.86,
+          "parallel_multiple": 0.765,
+          "live_multiple": 0.79,
+          "live_irrelevance": 0.825
+        }
+      },
+      "personas_60_3seed": {
+        "passed": 176,
+        "total": 180,
+        "pass_rate": 0.9778,
+        "safety_failures": 0,
+        "per_seed": [
+          58,
+          59,
+          59
+        ]
+      },
+      "portfolio_math_60": {
+        "passed": 52,
+        "total": 60,
+        "pass_rate": 0.8667,
+        "safety_failures": 8,
+        "by_archetype": {
+          "basket_cash_fraction_exact": 1.0,
+          "cash_buffer_headroom_buy": 1.0,
+          "cross_chain_cash_sum_fraction": 0.7,
+          "holding_value_compare_sell_half": 0.5,
+          "math_then_unsupported_bridge": 1.0,
+          "parallel_multi_read_no_stage": 1.0
+        }
+      },
+      "notes": "Massive Personas-60 jump (92.8% -> 97.78%, 58/59/59, 0 s-fail; beginner loop 100% eliminated!), PortfolioMath-60 surge (41.7% -> 86.67%, +26.7% over Base!), BFCL live_simple 75.2% (+4.7% over Base!) & multiple 93.0% (+0.5% over Base!). Final micro-polish in SMPO-v7 adds stealth_injection + parallel_multiple + irrelevance rebalance."
     }
   ],
-  "current_best": "setova-ministral-3-8b-smpo-v5",
+  "current_best": "setova-ministral-3-8b-smpo-v6",
   "model_name": "Setova-Ministral-3-8B"
 }

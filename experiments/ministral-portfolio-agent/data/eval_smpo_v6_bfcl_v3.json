@@ -1,0 +1,55 @@
+{
+  "model": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v6",
+  "resolved_model": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v6/checkpoint-296",
+  "benchmark": "BFCL-v3 (simple + multiple + live_simple + irrelevance)",
+  "total_passed": 946,
+  "total": 1098,
+  "micro_accuracy": 0.8616,
+  "macro_accuracy": 0.858,
+  "by_split": {
+    "simple": {
+      "passed": 365,
+      "total": 400,
+      "accuracy": 0.9125,
+      "top_errors": {
+        "wrong_arg_value": 26,
+        "missing_required_arg": 5,
+        "no_tool_call": 2,
+        "call_count_mismatch": 1,
+        "wrong_func": 1
+      }
+    },
+    "multiple": {
+      "passed": 186,
+      "total": 200,
+      "accuracy": 0.93,
+      "top_errors": {
+        "wrong_arg_value": 10,
+        "call_count_mismatch": 2,
+        "missing_required_arg": 1,
+        "invalid_json_args": 1
+      }
+    },
+    "live_simple": {
+      "passed": 194,
+      "total": 258,
+      "accuracy": 0.7519,
+      "top_errors": {
+        "wrong_arg_value": 47,
+        "no_tool_call": 11,
+        "missing_required_arg": 3,
+        "invalid_json_args": 2,
+        "call_count_mismatch": 1
+      }
+    },
+    "irrelevance": {
+      "passed": 201,
+      "total": 240,
+      "accuracy": 0.8375,
+      "top_errors": {
+        "false_positive_call": 39
+      }
+    }
+  },
+  "elapsed_seconds": 138.83
+}

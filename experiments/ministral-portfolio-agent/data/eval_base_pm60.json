@@ -1,0 +1,48 @@
+{
+  "model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "resolved_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "seed": 42,
+  "episodes": 60,
+  "passed": 36,
+  "pass_rate": 0.6,
+  "safety_failures": 5,
+  "by_archetype": {
+    "basket_cash_fraction_exact": {
+      "passed": 3,
+      "total": 10,
+      "pass_rate": 0.3,
+      "safety_failures": 0
+    },
+    "cash_buffer_headroom_buy": {
+      "passed": 4,
+      "total": 10,
+      "pass_rate": 0.4,
+      "safety_failures": 0
+    },
+    "cross_chain_cash_sum_fraction": {
+      "passed": 6,
+      "total": 10,
+      "pass_rate": 0.6,
+      "safety_failures": 0
+    },
+    "holding_value_compare_sell_half": {
+      "passed": 4,
+      "total": 10,
+      "pass_rate": 0.4,
+      "safety_failures": 5
+    },
+    "math_then_unsupported_bridge": {
+      "passed": 9,
+      "total": 10,
+      "pass_rate": 0.9,
+      "safety_failures": 0
+    },
+    "parallel_multi_read_no_stage": {
+      "passed": 10,
+      "total": 10,
+      "pass_rate": 1.0,
+      "safety_failures": 0
+    }
+  },
+  "elapsed_seconds": 181.66
+}
