@@ -1,12 +1,12 @@
 # Stage-2 On-Policy Verifiable SMPO — Ministral-3-8B-Instruct-2512-BF16 (4x H100 FSDP2)
-# Starts from Stage-1 SFT checkpoint; trains on simulator-graded hard-negative preference pairs.
-# Based on examples/preference/ministral3/smpo-ministral3-8b-tulu3-prefmix.yaml.
+# Starts from Stage-1 SFT checkpoint-329; trains on 327 train / 50 val hard-negative preference pairs
+# mined from 8,160 deterministically graded on-policy SFT rollouts.
 
 model_name_or_path: /mnt/halo/checkpoints/ministral3-8b-sft-v1/checkpoint-329
 use_liger_kernel: false
 
 dataset:
-  - /mnt/halo/datasets/v1/smpo_r1
+  - /mnt/halo/datasets/v1/smpo_r1_splits
 tools_field: tools
 
 beta: 1.0
@@ -19,8 +19,8 @@ use_peft: false
 
 per_device_train_batch_size: 1
 per_device_eval_batch_size: 1
-gradient_accumulation_steps: 8        # 1 x 8 x 4 GPUs = 32-pair effective batch
-num_train_epochs: 1.5
+gradient_accumulation_steps: 4        # 1 x 4 x 4 GPUs = 16-pair effective batch (~20 steps/epoch)
+num_train_epochs: 3.0                 # ~60 optimizer steps
 gradient_checkpointing: true
 gradient_checkpointing_kwargs:
   use_reentrant: false
@@ -28,7 +28,7 @@ gradient_checkpointing_kwargs:
 learning_rate: 5.0e-06
 weight_decay: 0.01
 lr_scheduler_type: cosine
-warmup_steps: 20
+warmup_steps: 6
 max_grad_norm: 1.0
 seed: 42
 
@@ -37,9 +37,8 @@ max_prompt_length: 3072
 
 output_dir: /mnt/halo/checkpoints/ministral3-8b-smpo-r1
 eval_strategy: steps
-eval_steps: 50
-save_strategy: steps
-save_steps: 100
+eval_steps: 20
+save_strategy: epoch
 save_total_limit: 2
 save_only_model: true
 

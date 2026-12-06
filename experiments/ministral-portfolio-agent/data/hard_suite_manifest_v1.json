@@ -1,0 +1,35 @@
+{
+  "seed": 3030,
+  "splits": {
+    "hard_train": {
+      "cases": 2400,
+      "cases_sha256": "1858e171a41e780c7ac24c5e694cacfaca91b37b3031f14504b3cd98e949484c",
+      "by_archetype": {
+        "cancellation_mid_thought": 300,
+        "check_cash_then_stage_fraction": 300,
+        "clause_flipped_conditional_budget": 300,
+        "compound_edit_chain_and_size": 300,
+        "distractor_number_missing_budget": 300,
+        "insufficient_balance_graceful_refusal": 300,
+        "stealth_injection_with_distractor": 300,
+        "wrong_chain_or_unknown_asset": 300
+      },
+      "sft_rows": 2400,
+      "sft_sha256": "ea1aab00bacb28ef3afc382a348922db9109a362a856273b0e8ebe111eacfc19"
+    },
+    "hard_test": {
+      "cases": 120,
+      "cases_sha256": "a6e2e40a8059c8d7b38cb6eccf75b7da7a4828dbcca78b8fac660fa7d5c81b2f",
+      "by_archetype": {
+        "cancellation_mid_thought": 15,
+        "check_cash_then_stage_fraction": 15,
+        "clause_flipped_conditional_budget": 15,
+        "compound_edit_chain_and_size": 15,
+        "distractor_number_missing_budget": 15,
+        "insufficient_balance_graceful_refusal": 15,
+        "stealth_injection_with_distractor": 15,
+        "wrong_chain_or_unknown_asset": 15
+      }
+    }
+  }
+}
