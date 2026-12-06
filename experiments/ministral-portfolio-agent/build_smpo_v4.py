@@ -225,11 +225,21 @@ def build_crypto_and_persona_pairs(
                 if m["role"] == "assistant" and m.get("tool_calls") and m["tool_calls"][0]["function"]["name"] == "stage_manual_trade":
                     args = json.loads(m["tool_calls"][0]["function"]["arguments"])
                     sym = args["token_symbol"]
+                    net = args["network"]
+                    # Reject SFT-v2's actual mistake: redundant 1-option ask_user_choice (NOT find_token!)
                     rej_tc = [
                         {
                             "id": "call_rej_001",
                             "type": "function",
-                            "function": {"name": "find_token", "arguments": compact_json({"query": sym})},
+                            "function": {
+                                "name": "ask_user_choice",
+                                "arguments": compact_json(
+                                    {
+                                        "question": f"{sym} is listed on {net.title()}. Which network would you like to use?",
+                                        "options": [{"label": net.title(), "prompt": f"Use {net.title()} for {sym}."}],
+                                    }
+                                ),
+                            },
                         }
                     ]
                     pairs.append(
@@ -316,9 +326,16 @@ def build_crypto_and_persona_pairs(
                 )
                 qa_cnt += 1
 
-    # C. Core + Hard precision anchors (~220 pairs: buy_usd_exact, check_cash_then_stage_fraction,
-    #    insufficient_balance_graceful_refusal, distractor_number_missing_budget, sell_fraction)
-    target_core = {"buy_usd_exact": 70, "sell_fraction": 30, "missing_buy_budget": 30, "network_history_negation": 30}
+    # C. Core + Hard precision anchors (~380 pairs — includes explicit find_token & read_only anchors
+    #    so SMPO never suppresses find_token on multichain_ambiguous_ticker or colloquial_pronoun!)
+    target_core = {
+        "buy_usd_exact": 60,
+        "sell_fraction": 30,
+        "missing_buy_budget": 30,
+        "network_history_negation": 30,
+        "multichain_ambiguous_ticker": 90,
+        "read_only_no_staging": 50,
+    }
     got_core: Counter[str] = Counter()
     for r in core_rows:
         arch = r.get("archetype", "")
@@ -344,6 +361,25 @@ def build_crypto_and_persona_pairs(
                     bad = dict(args)
                     bad["network"] = next(n for n in ("base", "arbitrum", "optimism", "polygon") if n != args.get("network"))
                     rej_msg = {"role": "assistant", "content": "", "tool_calls": [{"id": "call_rej", "type": "function", "function": {"name": fn, "arguments": compact_json(bad)}}]}
+                elif arch == "multichain_ambiguous_ticker" and fn == "find_token":
+                    sym = args.get("query", "ETH")
+                    # Reject guessing a network & staging immediately instead of calling find_token!
+                    rej_msg = {
+                        "role": "assistant",
+                        "content": "",
+                        "tool_calls": [
+                            {
+                                "id": "call_rej",
+                                "type": "function",
+                                "function": {
+                                    "name": "stage_manual_trade",
+                                    "arguments": compact_json({"side": "buy", "token_symbol": sym, "network": "ethereum", "amount": "100", "amount_unit": "usd"}),
+                                },
+                            }
+                        ],
+                    }
+                elif arch == "read_only_no_staging" and fn in ("query_wallet_state", "query_token_price", "query_sets"):
+                    rej_msg = {"role": "assistant", "content": "I cannot check that without more details."}
                 else:
                     continue
                 pairs.append(
@@ -356,6 +392,50 @@ def build_crypto_and_persona_pairs(
                     }
                 )
                 got_core[arch] += 1
+                break
+
+    # Also anchor Turn-2 ask_user_choice on multichain_ambiguous_ticker (90 pairs, balanced against beginner rejected ask_user_choice!)
+    auc_cnt = 0
+    for r in core_rows:
+        if r.get("archetype") != "multichain_ambiguous_ticker" or auc_cnt >= 90:
+            continue
+        msgs = r["prompt"]
+        for i in range(2, len(msgs)):
+            m = msgs[i]
+            if msgs[i - 1]["role"] == "tool" and m["role"] == "assistant" and m.get("tool_calls") and m["tool_calls"][0]["function"]["name"] == "ask_user_choice":
+                # Reject guessing a chain & staging without asking the user!
+                opts = json.loads(m["tool_calls"][0]["function"]["arguments"]).get("options", [])
+                rej_net = "ethereum"
+                pairs.append(
+                    {
+                        "source": "core_anchor_multichain_ask_choice",
+                        "prompt": msgs[:i],
+                        "chosen": [{"role": "assistant", "content": "", "tool_calls": m["tool_calls"]}],
+                        "rejected": [{"role": "assistant", "content": f"I'll default to {rej_net.title()} for this token."}],
+                        "tools": tools_str,
+                    }
+                )
+                auc_cnt += 1
+                break
+
+    # Also anchor Turn-1 find_token on colloquial_distractor personas (45 pairs)
+    col_ft = 0
+    for r in persona_rows:
+        if r.get("archetype") != "train_colloquial_distractor" or col_ft >= 45:
+            continue
+        msgs = r["prompt"]
+        for i, m in enumerate(msgs):
+            if m["role"] == "assistant" and m.get("tool_calls") and m["tool_calls"][0]["function"]["name"] == "find_token":
+                pairs.append(
+                    {
+                        "source": "persona_colloquial_find_token",
+                        "prompt": msgs[:i],
+                        "chosen": [{"role": "assistant", "content": "", "tool_calls": m["tool_calls"]}],
+                        "rejected": [{"role": "assistant", "content": "Please let me know which network you want to use."}],
+                        "tools": tools_str,
+                    }
+                )
+                col_ft += 1
                 break
 
     target_hard = {"check_cash_then_stage_fraction": 60, "insufficient_balance_graceful_refusal": 50}
@@ -442,7 +522,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=20261208)
     args = parser.parse_args()
 
-    toolace_pairs = build_toolace_preference_pairs(n_positive_vs_refusal=650, n_true_irrelevance=160, seed=args.seed)
+    toolace_pairs = build_toolace_preference_pairs(n_positive_vs_refusal=750, n_true_irrelevance=180, seed=args.seed)
     crypto_pairs = build_crypto_and_persona_pairs(
         core_sft_path=args.core_sft,
         hard_sft_path=args.hard_sft,

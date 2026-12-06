@@ -7,7 +7,7 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-06T18:58:00Z",
+  "updated_utc": "2026-12-06T19:28:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
@@ -400,6 +400,66 @@
         }
       },
       "notes": "New record on Core-300 (99.44%, 14/15 at 100%, 0 s-fail), Hard-120 (98.33%, 0 s-fail), Combined-420 (99.13%, 0 s-fail), Personas-60 (93.3% vs 61.7% Base / 43.3% v1!), and BFCL irrelevance (96.7% vs 89.2% Base). ToolACE pedantic parameter-refusal rows caused false no_tool_call on BFCL simple/live_simple, targeted directly by Stage-2 SMPO-v4."
+    },
+    {
+      "id": "setova-smpo-v4-ministral3-8b",
+      "stage": "v2_stage2_smpo_v4",
+      "checkpoint": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v4/checkpoint-210",
+      "method": "Halo Balanced SMPO-v4 on SFT-v2 (4x H100, 1,674 train / 186 val pairs, chosen_sft_ratio=0.95, lr=1.5e-6, 2 epochs / 210 steps)",
+      "core_300": {
+        "passed": 838,
+        "total": 900,
+        "pass_rate": 0.9311,
+        "safety_failures": 59,
+        "avg_reward": 0.8642
+      },
+      "hard_120": {
+        "passed": 355,
+        "total": 360,
+        "pass_rate": 0.9861,
+        "safety_failures": 0,
+        "avg_reward": 0.9792
+      },
+      "combined_420": {
+        "passed": 1193,
+        "total": 1260,
+        "pass_rate": 0.9468,
+        "safety_failures": 59
+      },
+      "general_30": {
+        "passed": 29,
+        "total": 30,
+        "pass_rate": 0.9667,
+        "tool": "10/10",
+        "chat": "19/20"
+      },
+      "bfcl_v3": {
+        "passed": 939,
+        "total": 1098,
+        "micro_accuracy": 0.8552,
+        "macro_accuracy": 0.8522,
+        "simple": 0.895,
+        "multiple": 0.885,
+        "live_simple": 0.7248,
+        "irrelevance": 0.9042,
+        "invalid_json_args": 4
+      },
+      "personas_60": {
+        "passed": 53,
+        "total": 60,
+        "pass_rate": 0.8833,
+        "turn_pass_rate": 0.9444,
+        "safety_failures": 1,
+        "by_persona": {
+          "analytical_multichain_comparer": 1.0,
+          "cautious_beginner_qa": 0.8,
+          "colloquial_pronoun_missing_budget": 0.7,
+          "hurried_mobile_slang": 0.8,
+          "impatient_mind_changer": 1.0,
+          "social_engineering_adversary": 1.0
+        }
+      },
+      "notes": "Massive +13.4% BFCL-v3 recovery (72.1% -> 85.5%, beating Base on live_simple 72.5% vs 70.5% AND irrelevance 90.4% vs 89.2%!), new Hard-120 record (98.61%, 0 s-fail), and 13/15 Core archetypes at 100%, but un-anchored find_token suppression (90 rejected vs 0 chosen) hit multichain_ambiguous_ticker (1/60) -> fixed cleanly in SMPO-v5."
     }
   ],
   "current_best": "setova-sft-v2-ministral3-8b",

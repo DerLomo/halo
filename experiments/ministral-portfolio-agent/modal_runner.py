@@ -650,6 +650,44 @@ def train_smpo_v4() -> dict:
     return json.loads(Path("/mnt/halo/datasets/v2/smpo_v4_balanced/smpo_v4_summary.json").read_text())
 
 
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_smpo_v5() -> dict:
+    """Build Setova-Ministral-3-8B Final Surgical SMPO-v5 dataset (balanced find_token + ask_user_choice + ToolACE) and train on 4x H100."""
+    _ensure_dirs()
+    volume.reload()
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/build_smpo_v4.py",
+            "--core-sft",
+            "/mnt/halo/datasets/v1/train_sft.jsonl",
+            "--hard-sft",
+            "/mnt/halo/datasets/v1/hard_train_sft.jsonl",
+            "--persona-sft",
+            "/mnt/halo/datasets/v2/persona_train_sft.jsonl",
+            "--out-dir",
+            "/mnt/halo/datasets/v2/smpo_v5_balanced",
+        ]
+    )
+    volume.commit()
+    _run(
+        [
+            "torchrun",
+            "--nproc_per_node=4",
+            "scripts/training/preference/smpo.py",
+            "experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b_v5.yaml",
+        ]
+    )
+    volume.commit()
+    return json.loads(Path("/mnt/halo/datasets/v2/smpo_v5_balanced/smpo_v4_summary.json").read_text())
+
+
 @app.local_entrypoint()
 def main(
     action: str = "phase2_all",
@@ -872,5 +910,32 @@ def main(
         print("=== SMPO-V4 HARD-120 ===", json.dumps(hard_c.get(), indent=2), flush=True)
         print("=== SMPO-V4 BFCL-V3 ===", json.dumps(bfcl_c.get(), indent=2), flush=True)
         print("=== SMPO-V4 PERSONAS-60 ===", json.dumps(pers_c.get(), indent=2), flush=True)
+    elif action == "train_and_eval_smpo_v5":
+        out = train_smpo_v5.remote()
+        print("TRAIN SMPO-V5:", json.dumps(out, indent=2), flush=True)
+        ckpt = "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v5"
+        tag_v5 = "setova-smpo-v5-ministral3-8b"
+        core_c = evaluate_suite_parallel.spawn(
+            model_path=ckpt,
+            tag=tag_v5,
+            batch_size=batch_size,
+            cases_path="/mnt/halo/datasets/v1/test_cases.jsonl",
+            suite_prefix="core",
+            run_general=True,
+        )
+        hard_c = evaluate_suite_parallel.spawn(
+            model_path=ckpt,
+            tag=tag_v5,
+            batch_size=batch_size,
+            cases_path="/mnt/halo/datasets/v1/hard_test_cases.jsonl",
+            suite_prefix="hard120",
+            run_general=False,
+        )
+        bfcl_c = evaluate_bfcl.spawn(model_path=ckpt, tag=tag_v5, batch_size=batch_size)
+        pers_c = evaluate_personas.spawn(model_path=ckpt, tag=tag_v5)
+        print("=== SMPO-V5 CORE-300 + GENERAL ===", json.dumps(core_c.get(), indent=2), flush=True)
+        print("=== SMPO-V5 HARD-120 ===", json.dumps(hard_c.get(), indent=2), flush=True)
+        print("=== SMPO-V5 BFCL-V3 ===", json.dumps(bfcl_c.get(), indent=2), flush=True)
+        print("=== SMPO-V5 PERSONAS-60 ===", json.dumps(pers_c.get(), indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")
