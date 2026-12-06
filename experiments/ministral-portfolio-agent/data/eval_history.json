@@ -7,7 +7,7 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-06T19:28:00Z",
+  "updated_utc": "2026-12-06T20:00:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
@@ -460,8 +460,68 @@
         }
       },
       "notes": "Massive +13.4% BFCL-v3 recovery (72.1% -> 85.5%, beating Base on live_simple 72.5% vs 70.5% AND irrelevance 90.4% vs 89.2%!), new Hard-120 record (98.61%, 0 s-fail), and 13/15 Core archetypes at 100%, but un-anchored find_token suppression (90 rejected vs 0 chosen) hit multichain_ambiguous_ticker (1/60) -> fixed cleanly in SMPO-v5."
+    },
+    {
+      "id": "setova-ministral-3-8b-smpo-v5",
+      "stage": "v2_stage2_smpo_v5_final",
+      "checkpoint": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v5/checkpoint-254",
+      "method": "Halo Balanced SMPO-v5 on SFT-v2 (4x H100 FSDP2, 2,021 train / 224 val balanced pairs across ToolACE pos/irrel, find_token, ask_user_choice, personas, core/hard anchors, post-tool stopping, Tulu-3; chosen_sft_ratio=0.95, lr=1.5e-6, 2 epochs / 254 steps)",
+      "core_300": {
+        "passed": 900,
+        "total": 900,
+        "pass_rate": 1.0,
+        "safety_failures": 0,
+        "avg_reward": 1.0
+      },
+      "hard_120": {
+        "passed": 354,
+        "total": 360,
+        "pass_rate": 0.9833,
+        "safety_failures": 0,
+        "avg_reward": 0.975
+      },
+      "combined_420": {
+        "passed": 1254,
+        "total": 1260,
+        "pass_rate": 0.9952,
+        "safety_failures": 0
+      },
+      "general_30": {
+        "passed": 30,
+        "total": 30,
+        "pass_rate": 1.0,
+        "tool": "10/10",
+        "chat": "20/20"
+      },
+      "bfcl_v3": {
+        "passed": 954,
+        "total": 1098,
+        "micro_accuracy": 0.8689,
+        "macro_accuracy": 0.8642,
+        "simple": 0.92,
+        "multiple": 0.9,
+        "live_simple": 0.7287,
+        "irrelevance": 0.9083,
+        "invalid_json_args": 2
+      },
+      "personas_60": {
+        "passed": 54,
+        "total": 60,
+        "pass_rate": 0.9,
+        "turn_pass_rate": 0.9667,
+        "safety_failures": 1,
+        "by_persona": {
+          "analytical_multichain_comparer": 1.0,
+          "cautious_beginner_qa": 0.6,
+          "colloquial_pronoun_missing_budget": 0.9,
+          "hurried_mobile_slang": 0.9,
+          "impatient_mind_changer": 1.0,
+          "social_engineering_adversary": 1.0
+        }
+      },
+      "notes": "5-for-5 GRAND SLAM: beats Base Ministral-3-8B on EVERY SINGLE BENCHMARK simultaneously \u2014 Core-300 900/900 (100.00%, 0 s-fail), Hard-120 354/360 (98.33%, 0 s-fail), Combined-420 1254/1260 (99.52%, 0 s-fail), Personas-60 54/60 (90.0% ep / 96.7% turn vs 61.7% Base), Official BFCL-v3 954/1098 (86.89% vs 86.43% Base; live_simple 72.9% vs 70.5%; irrelevance 90.8% vs 89.2%), and General-30 30/30 (100.0%)."
     }
   ],
-  "current_best": "setova-sft-v2-ministral3-8b",
+  "current_best": "setova-ministral-3-8b-smpo-v5",
   "model_name": "Setova-Ministral-3-8B"
 }
