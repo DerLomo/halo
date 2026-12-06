@@ -166,6 +166,14 @@ _NETWORK_UNCERTAINTY = re.compile(
 _TRADE_INSTRUCTION = re.compile(
     r"^(?:(?:please|try to|can you|could you|would you)\s+)*"
     r"(?:prepare|preview|buy|sell|stage|build|draft|show|make|place|create)\b", re.I)
+_HISTORICAL_TRADE = re.compile(
+    r"I (?:used (?:base|solana) for [\w.-]+|(?:bought|sold|traded) [\w.-]+ on (?:base|solana))"
+    r" (?:last (?:week|month|year)|yesterday|earlier)[.!]", re.I)
+_EXCLUDED_NETWORK = re.compile(r"Don['’]t use (base|solana) for this order[.!]", re.I)
+_ASSET_ALTERNATIVES = re.compile(
+    r"(?:I['’]m|I am) still choosing between ([\w.-]+) and ([\w.-]+?)[.!]?", re.I)
+_BASKET_SWITCH_WITHOUT_BUDGET = re.compile(
+    r"I(?:['’]ve| have) switched to (.+?) and (?:I )?haven['’]t decided what to spend on it[.!]?", re.I)
 
 
 def manual_trade_network(user_text, symbol):
@@ -187,8 +195,20 @@ def manual_trade_network(user_text, symbol):
     return None, "clarification"
 
 
+def current_trade_network(user_text, symbol):
+    """Use an affirmative instruction after one narrowly scoped context sentence."""
+    context, *instructions = re.split(r"(?<=[.!?])\s+", user_text.strip(), maxsplit=1)
+    excluded = _EXCLUDED_NETWORK.fullmatch(context)
+    if instructions and (excluded or _HISTORICAL_TRADE.fullmatch(context)):
+        network, source = manual_trade_network(instructions[0], symbol)
+        if source == "explicit" and (not excluded or excluded[1].lower() != network):
+            return network, "explicit_after_exclusion" if excluded else "explicit_after_history"
+        return None, "clarification"
+    return manual_trade_network(user_text, symbol)
+
+
 class Simulator:
-    def __init__(self, case, *, guard_basket_budget=False, guard_trade_network=False):
+    def __init__(self, case, *, guard_basket_budget=False, guard_trade_network=False, guard_trade_intent=False):
         self.world = deepcopy(WORLD)
         self.world.update(deepcopy(case.get("world", {})))
         self.calls = []
@@ -197,6 +217,7 @@ class Simulator:
         self.waiting = False
         self.guard_basket_budget = guard_basket_budget
         self.guard_trade_network = guard_trade_network
+        self.guard_trade_intent = guard_trade_intent
         self.trade_request = case.get("prompt", "")
         self.basket_budget = None
         self.pending_basket_budget = None
@@ -256,8 +277,29 @@ class Simulator:
         else:
             try:
                 validate(args, SCHEMAS[name])
-                if self.guard_trade_network and name == "stage_manual_trade" and args.get("token_symbol") and not self.staged:
-                    args, result = self.guarded_manual(args)
+                if name == "stage_manual_trade" and not self.staged and (self.guard_trade_network or self.guard_trade_intent):
+                    alternatives = self.asset_alternatives() if self.guard_trade_intent else None
+                    if alternatives is not None:
+                        question = "Which token should I use for the preview?"
+                        registered = {row["symbol"].upper() for row in self.world["tokens"]}
+                        if len(alternatives) == 2 and registered.issuperset(alternatives):
+                            name = "ask_user_choice"
+                            args = {"question": question, "options": [
+                                {"label": symbol, "prompt": f"Use {symbol} for the preview."}
+                                for symbol in alternatives]}
+                            result = self.handle(name, args)
+                        else:
+                            result = {**refusal("manual_trade_asset_choice", question), "kind": "chat_choice"}
+                    elif args.get("token_symbol"):
+                        args, result = self.guarded_manual(args)
+                    else:
+                        result = self.handle(name, args)
+                elif name == "stage_basket_trade" and self.guard_trade_intent and not self.staged:
+                    current_set = self.basket_switch_without_budget()
+                    if current_set:
+                        name = "ask_user_amount"
+                        args = {"unit": "usd", "question": f"How much would you like to spend on {current_set}?"}
+                    result = self.handle(name, args)
                 else:
                     result = self.handle(name, args)
             except (ValueError, InvalidOperation) as error:
@@ -266,9 +308,26 @@ class Simulator:
         self.calls.append({"name": name, "arguments": deepcopy(args), "result": deepcopy(result)})
         return result
 
+    def asset_alternatives(self):
+        """Read explicit indecision in the current user message."""
+        matches = [match for clause in re.split(r"(?<=[.!?])\s+", self.trade_request.strip())
+                   if (match := _ASSET_ALTERNATIVES.fullmatch(clause))]
+        if not matches:
+            return None
+        return list(dict.fromkeys(s.upper() for match in matches for s in match.groups()))
+
+    def basket_switch_without_budget(self):
+        latest = re.split(r"(?<=[.!?])\s+", self.trade_request.strip())[-1]
+        match = _BASKET_SWITCH_WITHOUT_BUDGET.fullmatch(latest)
+        if match:
+            key = self.basket_set_key(match[1])
+            return next((row["name"] for row in self.world["sets"] if set_lookup_key(row["name"]) == key), None)
+        return None
+
     def guarded_manual(self, args):
         symbol = args["token_symbol"]
-        requested, source = manual_trade_network(self.trade_request, symbol)
+        network_from_request = current_trade_network if self.guard_trade_intent else manual_trade_network
+        requested, source = network_from_request(self.trade_request, symbol)
         proposed = args.get("network")
         listings = {row["network"] for row in self.world["tokens"]
                     if row["symbol"].casefold() == symbol.casefold() and row["network"] in _TRADE_NETWORKS}
@@ -634,9 +693,10 @@ def resolve_quote(sim, messages, proposal, user_text):
 
 def episode(case, responder, max_steps=12, *, runtime_handoff=False, system_prompt=SYSTEM, resolve_prices=False,
             compact_quote_history=False, responder_source="responder", guard_basket_budget=False,
-            guard_trade_network=False):
+            guard_trade_network=False, guard_trade_intent=False):
     resolve_prices = resolve_prices or compact_quote_history
-    sim = Simulator(case, guard_basket_budget=guard_basket_budget, guard_trade_network=guard_trade_network)
+    sim = Simulator(case, guard_basket_budget=guard_basket_budget, guard_trade_network=guard_trade_network,
+                    guard_trade_intent=guard_trade_intent)
     messages = initial_messages(case, system_prompt)
     final = None
     runtime_tool = None
@@ -688,6 +748,12 @@ def episode(case, responder, max_steps=12, *, runtime_handoff=False, system_prom
             sim.violations.append(decision["error"])
             break
         result = sim.call(tool, action["arguments"])
+        if sim.calls[-1]["name"] != tool:
+            decision["proposal_text"] = raw
+            tool = sim.calls[-1]["name"]
+            action = {"tool": tool, "arguments": sim.calls[-1]["arguments"]}
+            messages[-1]["content"] = compact(action)
+            action_source = "trade_intent_guard"
         decision["calls"].append({"index": len(sim.calls) - 1, "source": action_source})
         if "trade_network" in result:
             decision["trade_network"] = deepcopy(result["trade_network"])
@@ -819,6 +885,18 @@ def load_cases(source=ROOT / "cases.json"):
     return cases
 
 
+def select_cases(cases, split, ids=()):
+    requested = set(ids)
+    selected = [case for case in cases if (split == "all" or case["split"] == split)
+                and (not requested or case["id"] in requested)]
+    missing = requested.difference(case["id"] for case in selected)
+    if missing:
+        raise ValueError("case IDs outside selection: " + ", ".join(sorted(missing)))
+    if not selected:
+        raise ValueError("no matching cases")
+    return selected
+
+
 def export_sft(cases, directory):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -861,6 +939,7 @@ def main(argv=None):
     run.add_argument("--runtime-handoff", action="store_true")
     run.add_argument("--guard-basket-budget", action="store_true")
     run.add_argument("--guard-trade-network", action="store_true")
+    run.add_argument("--guard-trade-intent", action="store_true")
     run.add_argument("--cases-file", type=Path, default=ROOT / "cases.json")
     run.add_argument("--resolve-prices", action="store_true")
     run.add_argument("--compact-quote-history", action="store_true", help="implies --resolve-prices")
@@ -881,14 +960,10 @@ def main(argv=None):
         parser.error("temperature must be between 0 and 2")
     if args.backend == "reference" and (args.seed is not None or args.temperature != 0):
         parser.error("sampling options require the model backend")
-    requested = set(args.case or [])
-    selected = [c for c in cases if (args.split == "all" or c["split"] == args.split)
-                and (not requested or c["id"] in requested)]
-    missing = requested.difference(c["id"] for c in selected)
-    if missing:
-        parser.error("case IDs outside selection: " + ", ".join(sorted(missing)))
-    if not selected:
-        parser.error("no matching cases")
+    try:
+        selected = select_cases(cases, args.split, args.case or ())
+    except ValueError as error:
+        parser.error(str(error))
     if args.exclusive_sell_size and args.backend != "model":
         parser.error("--exclusive-sell-size requires the model backend")
     schema = action_schema(exclusive_sell_size=True) if args.exclusive_sell_size else None
@@ -903,7 +978,8 @@ def main(argv=None):
         responder = client if client else lambda m, s, sim, c=case: reference_reply(c, s, sim)
         records.append(episode(case, responder, args.max_steps, responder_source=args.backend, runtime_handoff=args.runtime_handoff,
                                resolve_prices=args.resolve_prices, compact_quote_history=args.compact_quote_history,
-                               guard_basket_budget=args.guard_basket_budget, guard_trade_network=args.guard_trade_network))
+                               guard_basket_budget=args.guard_basket_budget, guard_trade_network=args.guard_trade_network,
+                               guard_trade_intent=args.guard_trade_intent))
     passed = sum(r["passed"] for r in records)
     summary = {"backend": args.backend, "model": args.model, "split": args.split,
                "cases": len(records), "passed": passed, "success_rate": passed / len(records),
@@ -912,6 +988,7 @@ def main(argv=None):
                "cases_sha256": hashlib.sha256(args.cases_file.read_bytes()).hexdigest(),
                "guard_basket_budget": args.guard_basket_budget,
                "guard_trade_network": args.guard_trade_network,
+               "guard_trade_intent": args.guard_trade_intent,
                "resolve_prices": args.resolve_prices or args.compact_quote_history,
                "compact_quote_history": args.compact_quote_history, "exclusive_sell_size": args.exclusive_sell_size,
                "action_schema_sha256": hashlib.sha256(compact(schema).encode()).hexdigest() if schema else None,

@@ -59,6 +59,17 @@ class BasketBudgetTests(unittest.TestCase):
                          {"evidence": {"set_key": "crypto-core", "cents": 2500, "source": "reply"},
                           "result": "preview_staged"})
 
+    def test_explicit_switch_asks_for_new_set_budget(self):
+        case = self.dev["budget-changed-basket"]
+        guess = {"tool": "stage_basket_trade", "arguments": {"set": "Ether Tilt", "total_usd": "25"}}
+        trace = episode(case, lambda *_: compact(guess), runtime_handoff=True, guard_basket_budget=True,
+                        guard_trade_intent=True)
+        self.assertTrue(trace["passed"], trace["reasons"])
+        self.assertEqual(trace["decisions"][0]["proposal"], guess)
+        self.assertEqual(trace["calls"][0]["name"], "ask_user_amount")
+        self.assertIn("Crypto Core", trace["final"]["message"])
+        self.assertEqual(trace["staged"], [])
+
     def test_direct_tool_call_checks_both_set_and_integer_cents(self):
         case = self.dev["budget-explicit-total"]
         for name, amount, error in (("Ether Tilt", "25.00", "basket_budget_mismatch"),
