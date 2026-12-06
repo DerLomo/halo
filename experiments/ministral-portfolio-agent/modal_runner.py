@@ -399,12 +399,16 @@ def train_smpo_balanced() -> dict:
             "/mnt/halo/datasets/v1/train_sft.jsonl",
             "--hard-sft",
             "/mnt/halo/datasets/v1/hard_train_sft.jsonl",
+            "--core-cases",
+            "/mnt/halo/datasets/v1/train_cases.jsonl",
+            "--hard-cases",
+            "/mnt/halo/datasets/v1/hard_train_cases.jsonl",
             "--stopping-pairs",
-            "420",
+            "480",
             "--general-pairs",
             "120",
             "--out-dir",
-            "/mnt/halo/datasets/v1/smpo_r2_balanced",
+            "/mnt/halo/datasets/v1/smpo_v3_balanced",
         ]
     )
     volume.commit()
@@ -413,11 +417,11 @@ def train_smpo_balanced() -> dict:
             "torchrun",
             "--nproc_per_node=4",
             "scripts/training/preference/smpo.py",
-            "experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b_balanced.yaml",
+            "experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b_v3.yaml",
         ]
     )
     volume.commit()
-    return json.loads(Path("/mnt/halo/datasets/v1/smpo_r2_balanced/balanced_summary.json").read_text())
+    return json.loads(Path("/mnt/halo/datasets/v1/smpo_v3_balanced/balanced_summary.json").read_text())
 
 
 @app.local_entrypoint()
@@ -523,26 +527,26 @@ def main(
         )
         print("=== SMPO-R1 CORE-300 + GENERAL ===", json.dumps(core_call.get(), indent=2), flush=True)
         print("=== SMPO-R1 HARD-120 ===", json.dumps(hard_call.get(), indent=2), flush=True)
-    elif action == "train_smpo_balanced":
+    elif action == "train_smpo_v3":
         out = train_smpo_balanced.remote()
-        print("TRAIN SMPO V2:", json.dumps(out, indent=2), flush=True)
+        print("TRAIN SMPO V3:", json.dumps(out, indent=2), flush=True)
         core_call = evaluate_suite_parallel.spawn(
-            model_path="/mnt/halo/checkpoints/ministral3-8b-smpo-v2",
-            tag="smpo-v2-ministral3-8b",
+            model_path="/mnt/halo/checkpoints/ministral3-8b-smpo-v3",
+            tag="smpo-v3-ministral3-8b",
             batch_size=batch_size,
             cases_path="/mnt/halo/datasets/v1/test_cases.jsonl",
             suite_prefix="core",
             run_general=True,
         )
         hard_call = evaluate_suite_parallel.spawn(
-            model_path="/mnt/halo/checkpoints/ministral3-8b-smpo-v2",
-            tag="smpo-v2-ministral3-8b",
+            model_path="/mnt/halo/checkpoints/ministral3-8b-smpo-v3",
+            tag="smpo-v3-ministral3-8b",
             batch_size=batch_size,
             cases_path="/mnt/halo/datasets/v1/hard_test_cases.jsonl",
             suite_prefix="hard120",
             run_general=False,
         )
-        print("=== SMPO-V2 CORE-300 + GENERAL ===", json.dumps(core_call.get(), indent=2), flush=True)
-        print("=== SMPO-V2 HARD-120 ===", json.dumps(hard_call.get(), indent=2), flush=True)
+        print("=== SMPO-V3 CORE-300 + GENERAL ===", json.dumps(core_call.get(), indent=2), flush=True)
+        print("=== SMPO-V3 HARD-120 ===", json.dumps(hard_call.get(), indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")

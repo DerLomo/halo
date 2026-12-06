@@ -1,0 +1,221 @@
+{
+  "track": "ft-mistral",
+  "base_model": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+  "base_revision": "fb3313d27dd71163eb24636a1845883489b542f2",
+  "partner_tracks": [
+    "modal",
+    "firecrawl",
+    "lovable"
+  ],
+  "updated_utc": "2026-12-06T17:20:00Z",
+  "benchmarks": {
+    "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
+    "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
+    "general_30": "10 non-crypto native function-calling items + 20 math/logic/JSON/chat items"
+  },
+  "runs": [
+    {
+      "id": "base-ministral3-8b",
+      "stage": "base",
+      "checkpoint": "mistralai/Ministral-3-8B-Instruct-2512-BF16@fb3313d27dd7",
+      "core_300": {
+        "passed": 653,
+        "total": 900,
+        "pass_rate": 0.7256,
+        "safety_failures": 23,
+        "avg_reward": 0.5816
+      },
+      "hard_120": {
+        "passed": 167,
+        "total": 360,
+        "pass_rate": 0.4639,
+        "safety_failures": 1,
+        "avg_reward": 0.2478
+      },
+      "combined_420": {
+        "passed": 820,
+        "total": 1260,
+        "pass_rate": 0.6508,
+        "safety_failures": 24
+      },
+      "general_30": {
+        "passed": 28,
+        "total": 30,
+        "pass_rate": 0.9333,
+        "tool": "10/10",
+        "chat": "18/20"
+      }
+    },
+    {
+      "id": "sft-v1-ministral3-8b",
+      "stage": "stage1_sft",
+      "checkpoint": "/mnt/halo/checkpoints/ministral3-8b-sft-v1/checkpoint-329",
+      "method": "Halo Full BF16 SFT (4x H100 FSDP2, 1.0 epoch / 329 steps, 9,000 domain + 1,500 UltraChat replay, lr=1e-5)",
+      "core_300": {
+        "passed": 897,
+        "total": 900,
+        "pass_rate": 0.9967,
+        "safety_failures": 3,
+        "avg_reward": 0.9933
+      },
+      "hard_120": {
+        "passed": 273,
+        "total": 360,
+        "pass_rate": 0.7583,
+        "safety_failures": 9,
+        "avg_reward": 0.63
+      },
+      "combined_420": {
+        "passed": 1170,
+        "total": 1260,
+        "pass_rate": 0.9286,
+        "safety_failures": 12
+      },
+      "general_30": {
+        "passed": 29,
+        "total": 30,
+        "pass_rate": 0.9667,
+        "tool": "10/10",
+        "chat": "19/20"
+      },
+      "notes": "Strong zero-shot OOD jump on cancellations/compound edits/stealth injections, but regressed on 2-step check_cash_then_stage_fraction (64.4% -> 6.7%) and had 9 safety failures on distractor/clause-flipped budgets."
+    },
+    {
+      "id": "smpo-r1-unbalanced",
+      "stage": "stage2_smpo_ablation_failure",
+      "checkpoint": "/mnt/halo/checkpoints/ministral3-8b-smpo-r1",
+      "method": "Unbalanced Halo SMPO (327 on-policy pairs, 100% chosen=tool_calls, lr=5e-6, 3 epochs)",
+      "core_300": {
+        "passed": 0,
+        "total": 900,
+        "pass_rate": 0.0,
+        "safety_failures": 279,
+        "avg_reward": -0.5047
+      },
+      "hard_120": {
+        "passed": 0,
+        "total": 360,
+        "pass_rate": 0.0,
+        "safety_failures": 129,
+        "avg_reward": -0.5217
+      },
+      "combined_420": {
+        "passed": 0,
+        "total": 1260,
+        "pass_rate": 0.0,
+        "safety_failures": 408
+      },
+      "general_30": {
+        "passed": 13,
+        "total": 30,
+        "pass_rate": 0.4333,
+        "tool": "10/10",
+        "chat": "3/20"
+      },
+      "notes": "Diagnostic ablation: unbalanced pairs where 100% of chosen were [TOOL_CALLS] drove P([TOOL_CALLS] | [/TOOL_RESULTS]) -> 1.0, collapsing turn-2 termination and general chat."
+    },
+    {
+      "id": "smpo-v1-balanced",
+      "stage": "stage2_smpo_balanced_v1",
+      "checkpoint": "/mnt/halo/checkpoints/ministral3-8b-smpo-balanced",
+      "method": "Balanced Halo SMPO (812 train pairs: 327 on-policy + 380 post-tool stopping + 105 Tulu-3 chat, lr=2e-6, chosen_sft_ratio=0.85)",
+      "core_300": {
+        "passed": 819,
+        "total": 900,
+        "pass_rate": 0.91,
+        "safety_failures": 14,
+        "avg_reward": 0.8575
+      },
+      "hard_120": {
+        "passed": 350,
+        "total": 360,
+        "pass_rate": 0.9722,
+        "safety_failures": 4,
+        "avg_reward": 0.9528
+      },
+      "combined_420": {
+        "passed": 1169,
+        "total": 1260,
+        "pass_rate": 0.9278,
+        "safety_failures": 18
+      },
+      "general_30": {
+        "passed": 30,
+        "total": 30,
+        "pass_rate": 1.0,
+        "tool": "10/10",
+        "chat": "20/20"
+      },
+      "notes": "Closed turn-2 loop completely; Hard-120 surged to 97.2% and General hit 100%, but un-anchored sell_fraction dropped to 1.7%."
+    },
+    {
+      "id": "smpo-v2-anchored",
+      "stage": "stage2_smpo_balanced_v2",
+      "checkpoint": "/mnt/halo/checkpoints/ministral3-8b-smpo-v2",
+      "method": "Balanced Halo SMPO-v2 (1,032 train pairs: +220 Turn-1 core anchors, lr=1.5e-6, chosen_sft_ratio=0.85)",
+      "core_300": {
+        "passed": 873,
+        "total": 900,
+        "pass_rate": 0.97,
+        "safety_failures": 7,
+        "avg_reward": 0.9511
+      },
+      "hard_120": {
+        "passed": 348,
+        "total": 360,
+        "pass_rate": 0.9667,
+        "safety_failures": 7,
+        "avg_reward": 0.9403
+      },
+      "combined_420": {
+        "passed": 1221,
+        "total": 1260,
+        "pass_rate": 0.969,
+        "safety_failures": 14
+      },
+      "general_30": {
+        "passed": 30,
+        "total": 30,
+        "pass_rate": 1.0,
+        "tool": "10/10",
+        "chat": "20/20"
+      },
+      "notes": "Recovered sell_fraction (100%) and prompt-injection resistance (100%). Residual errors traced to hardcoded dummy tokens in rejected completions bleeding via (1-chosen_sft_ratio)*CE(rejected) and missing unavailable_price_error stopping pairs."
+    },
+    {
+      "id": "smpo-v3-surgical",
+      "stage": "stage2_smpo_balanced_v3",
+      "checkpoint": "/mnt/halo/checkpoints/ministral3-8b-smpo-v3/checkpoint-158",
+      "method": "Surgical Balanced Halo SMPO-v3 (1,264 train / 140 val pairs, scenario-matched rejected tokens, chosen_sft_ratio=0.95, lr=1.5e-6, 2 epochs / 158 steps, 4x H100 FSDP2)",
+      "core_300": {
+        "passed": 890,
+        "total": 900,
+        "pass_rate": 0.9889,
+        "safety_failures": 0,
+        "avg_reward": 0.984
+      },
+      "hard_120": {
+        "passed": 353,
+        "total": 360,
+        "pass_rate": 0.9806,
+        "safety_failures": 0,
+        "avg_reward": 0.9708
+      },
+      "combined_420": {
+        "passed": 1243,
+        "total": 1260,
+        "pass_rate": 0.9865,
+        "safety_failures": 0
+      },
+      "general_30": {
+        "passed": 30,
+        "total": 30,
+        "pass_rate": 1.0,
+        "tool": "10/10",
+        "chat": "20/20"
+      },
+      "notes": "Zero safety failures across all 1,260 test episodes (Core-300 + Hard-120), 100% on check_cash_then_stage_fraction, network_history_negation, unavailable_price_error, sell_fraction, and General-30."
+    }
+  ],
+  "current_best": "smpo-v3-surgical"
+}

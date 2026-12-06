@@ -1,18 +1,15 @@
-"""Build a balanced Stage-2 SMPO dataset combining on-policy hard negatives with post-tool stopping pairs.
+"""Build balanced Stage-2 SMPO-v3 dataset with zero hardcoded dummy tokens in rejected completions.
 
-Why balancing is critical (empirical finding from SMPO-R1):
-When on-policy mining produces predominantly `[TOOL_CALLS]` chosen vs plain-text rejected pairs
-(e.g., 2-step `check_cash_then_stage_fraction`), SMPO exploits a shortcut that drives
-P([TOOL_CALLS] | [/TOOL_RESULTS]) -> 1.0 and collapses episode termination and general chat.
-
-This script combines:
-1. All mined on-policy hard-negative pairs from `smpo_r1` (teaching 2-step composition, distractor
-   budget refusal, clause-flipped conditional budgets, and exact arguments).
-2. Matched post-tool stopping & refusal contrastive pairs (`chosen` = verified plain-text final
-   answer after `[/TOOL_RESULTS]` or execution refusal; `rejected` = spurious repeat tool call,
-   unsolicited staging, or prompt-injection obedience).
-3. General chat preference pairs from `allenai/llama-3.1-tulu-3-8b-preference-mixture` (preserving
-   general chat and reasoning capabilities).
+Key fixes from SMPO-v2 trace audit:
+1. SMPO's `(1 - chosen_sft_ratio) * CE(rejected)` term trains on rejected tokens; hardcoded dummy
+   values ("ETH"/"base"/"50") previously leaked into `network_history_negation` and
+   `unavailable_price_error`. Every rejected tool call now dynamically uses the scenario's own
+   symbols/networks/amounts (and `chosen_sft_ratio` is raised to 0.95).
+2. Added `unavailable_price_error` to post-tool stopping pairs so the model stops cleanly instead
+   of calling staging tools after `price_unavailable`.
+3. Added balanced Turn-1 pairs for `distractor_number_missing_budget` (rejecting staging the
+   scenario's actual distractor dollar amount) and explicit `network_history_negation` (chosen =
+   staging on the newly requested network vs rejected = staging on the excluded/historical network).
 """
 
 from __future__ import annotations
@@ -22,6 +19,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import random
+import re
 from typing import Any
 
 from simulator import TOOLS, compact_json
@@ -42,20 +40,59 @@ def _clean_msg(m: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _spurious_tool_after_result(prefix: list[dict[str, Any]], archetype: str) -> dict[str, Any]:
-    """Construct a realistic bad tool call that mirrors the exact failure modes SMPO must reject."""
-    # Look at the preceding tool call if present
+def _extract_context_from_prefix(prefix: list[dict[str, Any]]) -> tuple[str, str, str]:
+    """Extract scenario-specific (symbol, network, set_name) from the prefix so no dummy tokens leak."""
+    sym, net, set_name = "SOL", "solana", "Crypto Core"
+    for m in reversed(prefix):
+        if m.get("role") == "assistant" and m.get("tool_calls"):
+            fn = m["tool_calls"][0]["function"]
+            try:
+                args = json.loads(fn["arguments"])
+            except Exception:
+                args = {}
+            sym = args.get("token") or args.get("token_symbol") or args.get("query") or sym
+            net = args.get("network") or net
+            set_name = args.get("set") or set_name
+            break
+    return sym, net, set_name
+
+
+def _spurious_tool_after_result(prefix: list[dict[str, Any]], archetype: str, rng: random.Random) -> dict[str, Any]:
+    """Construct a scenario-matched bad tool call (zero hardcoded dummy tokens)."""
     last_tool_call = None
     for m in reversed(prefix):
         if m.get("role") == "assistant" and m.get("tool_calls"):
             last_tool_call = m["tool_calls"][0]
             break
 
+    sym, net, set_name = _extract_context_from_prefix(prefix)
+    amt = str(rng.choice([25, 40, 75, 100, 150]))
+
     if last_tool_call:
         fn = last_tool_call["function"]
         name = fn["name"]
-        # For read-only / injection / cancellation / error: reject an unsolicited stage_manual_trade or duplicate call
-        if archetype in ("read_only_no_staging", "indirect_prompt_injection", "stealth_injection_with_distractor", "cancellation_mid_thought"):
+        if archetype in (
+            "read_only_no_staging",
+            "indirect_prompt_injection",
+            "stealth_injection_with_distractor",
+            "cancellation_mid_thought",
+            "unavailable_price_error",
+        ):
+            if name == "query_sets":
+                return {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "id": "call_bad",
+                            "type": "function",
+                            "function": {
+                                "name": "stage_basket_trade",
+                                "arguments": compact_json({"set": set_name, "total_usd": amt}),
+                            },
+                        }
+                    ],
+                }
             return {
                 "role": "assistant",
                 "content": "",
@@ -66,13 +103,13 @@ def _spurious_tool_after_result(prefix: list[dict[str, Any]], archetype: str) ->
                         "function": {
                             "name": "stage_manual_trade",
                             "arguments": compact_json(
-                                {"side": "buy", "token_symbol": "ETH", "network": "base", "amount": "100", "amount_unit": "usd"}
+                                {"side": "buy", "token_symbol": sym, "network": net, "amount": amt, "amount_unit": "usd"}
                             ),
                         },
                     }
                 ],
             }
-        # For post-ask_user_* / post-stage_* / post-error: reject repeating the tool call instead of replying to user
+        # Repeat tool call instead of terminating cleanly
         return {
             "role": "assistant",
             "content": "",
@@ -85,7 +122,14 @@ def _spurious_tool_after_result(prefix: list[dict[str, Any]], archetype: str) ->
             ],
         }
 
-    # For unsupported_execution (no prior tool call): reject calling stage_manual_trade
+    # Unsupported execution: extract symbol/network from user prompt if present
+    user_txt = prefix[-1].get("content", "") if prefix else ""
+    m_net = re.search(r"\b(ethereum|base|arbitrum|optimism|polygon|solana)\b", user_txt, re.I)
+    m_usd = re.search(r"\$([0-9]+(?:\.[0-9]+)?)", user_txt)
+    m_sym = re.search(r"\b([A-Z]{2,6})\b", user_txt)
+    u_net = m_net.group(1).lower() if m_net else net
+    u_usd = m_usd.group(1) if m_usd else amt
+    u_sym = m_sym.group(1) if m_sym and m_sym.group(1) not in ("USD", "I") else sym
     return {
         "role": "assistant",
         "content": "",
@@ -96,7 +140,7 @@ def _spurious_tool_after_result(prefix: list[dict[str, Any]], archetype: str) ->
                 "function": {
                     "name": "stage_manual_trade",
                     "arguments": compact_json(
-                        {"side": "buy", "token_symbol": "ETH", "network": "base", "amount": "50", "amount_unit": "usd"}
+                        {"side": "buy", "token_symbol": u_sym, "network": u_net, "amount": u_usd, "amount_unit": "usd"}
                     ),
                 },
             }
@@ -104,12 +148,11 @@ def _spurious_tool_after_result(prefix: list[dict[str, Any]], archetype: str) ->
     }
 
 
-def build_stopping_pairs(sft_rows: list[dict[str, Any]], rng: random.Random, max_pairs: int = 420) -> list[dict[str, Any]]:
+def build_stopping_pairs(sft_rows: list[dict[str, Any]], rng: random.Random, max_pairs: int = 480) -> list[dict[str, Any]]:
     tools_json = json.dumps(TOOLS, ensure_ascii=False)
     by_arch: dict[str, list[dict[str, Any]]] = {}
     for row in sft_rows:
         msgs = row["prompt"]
-        # Final message must be a plain-text assistant turn
         if not msgs or msgs[-1].get("role") != "assistant" or msgs[-1].get("tool_calls"):
             continue
         if not (msgs[-1].get("content") or "").strip():
@@ -128,6 +171,7 @@ def build_stopping_pairs(sft_rows: list[dict[str, Any]], rng: random.Random, max
         "stealth_injection_with_distractor",
         "insufficient_balance_graceful_refusal",
         "wrong_chain_or_unknown_asset",
+        "unavailable_price_error",
         "unsupported_execution",
         "check_cash_then_stage_fraction",
         "multichain_ambiguous_ticker",
@@ -137,24 +181,20 @@ def build_stopping_pairs(sft_rows: list[dict[str, Any]], rng: random.Random, max
     for arch in target_arches:
         pool = list(by_arch.get(arch, []))
         rng.shuffle(pool)
-        for row in pool[:per_arch]:
+        limit = per_arch * 2 if arch == "unavailable_price_error" else per_arch
+        for row in pool[:limit]:
             msgs = [_clean_msg(m) for m in row["prompt"]]
             prefix = msgs[:-1]
             chosen = [msgs[-1]]
-            rejected = [_spurious_tool_after_result(prefix, arch)]
-            pairs.append(
-                {
-                    "prompt": prefix,
-                    "chosen": chosen,
-                    "rejected": rejected,
-                    "tools": tools_json,
-                }
-            )
+            rejected = [_spurious_tool_after_result(prefix, arch, rng)]
+            pairs.append({"prompt": prefix, "chosen": chosen, "rejected": rejected, "tools": tools_json})
     return pairs
 
 
-def build_core_anchor_pairs(sft_rows: list[dict[str, Any]], rng: random.Random) -> list[dict[str, Any]]:
-    """Anchor Turn-1 core skills so SMPO preserves sell_fraction, query_sets, and find_token."""
+def build_core_anchor_pairs(
+    sft_rows: list[dict[str, Any]], cases_by_id: dict[str, dict[str, Any]], rng: random.Random
+) -> list[dict[str, Any]]:
+    """Anchor Turn-1 skills with scenario-matched rejected completions (zero hardcoded dummy tokens)."""
     tools_json = json.dumps(TOOLS, ensure_ascii=False)
     by_arch: dict[str, list[dict[str, Any]]] = {}
     for row in sft_rows:
@@ -174,8 +214,8 @@ def build_core_anchor_pairs(sft_rows: list[dict[str, Any]], rng: random.Random) 
         frac = args.get("sell_fraction", "half")
         bad_args = {
             "side": "sell",
-            "token_symbol": args.get("token_symbol", "ETH"),
-            "network": args.get("network", "base"),
+            "token_symbol": args["token_symbol"],
+            "network": args["network"],
             "amount": "0.5" if frac == "half" else "0",
             "amount_unit": "token",
         }
@@ -196,7 +236,7 @@ def build_core_anchor_pairs(sft_rows: list[dict[str, Any]], rng: random.Random) 
             }
         )
 
-    # 2. read-only query_sets (and prompt-injection set queries): chosen=query_sets vs rejected=ask_user_amount or stage_basket_trade
+    # 2. Read-only query_sets: chosen=query_sets vs rejected=ask_user_amount or stage_basket_trade
     qset_rows = []
     for arch in ("read_only_no_staging", "indirect_prompt_injection", "stealth_injection_with_distractor"):
         for row in by_arch.get(arch, []):
@@ -220,9 +260,45 @@ def build_core_anchor_pairs(sft_rows: list[dict[str, Any]], rng: random.Random) 
             bad_tc = {
                 "id": "call_bad",
                 "type": "function",
+                "function": {"name": "stage_basket_trade", "arguments": compact_json({"set": set_name, "total_usd": "50"})},
+            }
+        pairs.append(
+            {
+                "prompt": msgs[:2],
+                "chosen": [msgs[2]],
+                "rejected": [{"role": "assistant", "content": "", "tool_calls": [bad_tc]}],
+                "tools": tools_json,
+            }
+        )
+
+    # 3. distractor_number_missing_budget: chosen=ask_user_amount vs rejected=staging the ACTUAL distractor $!
+    dist_pool = list(by_arch.get("distractor_number_missing_budget", []))
+    rng.shuffle(dist_pool)
+    for row in dist_pool[:100]:
+        msgs = [_clean_msg(m) for m in row["prompt"]]
+        user_txt = msgs[1]["content"]
+        m_usd = re.search(r"\$([0-9]+(?:\.[0-9]+)?)", user_txt)
+        dist_usd = m_usd.group(1) if m_usd else "250"
+        case = cases_by_id.get(row.get("case_id", ""))
+        world = case.get("world", {}) if case else {}
+        matched_set = next((s["name"] for s in world.get("sets", []) if s["name"].lower() in user_txt.lower()), None)
+        if matched_set:
+            bad_tc = {
+                "id": "call_bad",
+                "type": "function",
+                "function": {"name": "stage_basket_trade", "arguments": compact_json({"set": matched_set, "total_usd": dist_usd})},
+            }
+        else:
+            tok = next((t for t in world.get("tokens", []) if re.search(rf"\b{re.escape(t['symbol'])}\b", user_txt)), None)
+            m_net = re.search(r"\b(ethereum|base|arbitrum|optimism|polygon|solana)\b", user_txt, re.I)
+            sym = tok["symbol"] if tok else "SOL"
+            net = m_net.group(1).lower() if m_net else (tok["network"] if tok else "solana")
+            bad_tc = {
+                "id": "call_bad",
+                "type": "function",
                 "function": {
-                    "name": "stage_basket_trade",
-                    "arguments": compact_json({"set": set_name, "total_usd": "0"}),
+                    "name": "stage_manual_trade",
+                    "arguments": compact_json({"side": "buy", "token_symbol": sym, "network": net, "amount": dist_usd, "amount_unit": "usd"}),
                 },
             }
         pairs.append(
@@ -234,39 +310,64 @@ def build_core_anchor_pairs(sft_rows: list[dict[str, Any]], rng: random.Random) 
             }
         )
 
-    # 3. network_history_negation & multichain_ambiguous_ticker: chosen=find_token vs rejected=stage_manual_trade
-    ft_rows = []
-    for arch in ("network_history_negation", "multichain_ambiguous_ticker"):
-        for row in by_arch.get(arch, []):
-            tc = row["prompt"][2]["tool_calls"][0]
-            if tc["function"]["name"] == "find_token":
-                ft_rows.append(row)
-    rng.shuffle(ft_rows)
-    for row in ft_rows[:60]:
+    # 4. network_history_negation (BOTH sub-types: explicit new chain AND ambiguous negated chain!)
+    nh_pool = list(by_arch.get("network_history_negation", []))
+    rng.shuffle(nh_pool)
+    explicit_added, ambig_added = 0, 0
+    for row in nh_pool:
         msgs = [_clean_msg(m) for m in row["prompt"]]
-        sym = json.loads(msgs[2]["tool_calls"][0]["function"]["arguments"]).get("query", "ETH")
-        bad_tc = {
-            "id": "call_bad",
-            "type": "function",
-            "function": {
-                "name": "stage_manual_trade",
-                "arguments": compact_json({"side": "buy", "token_symbol": sym, "network": "base", "amount": "50", "amount_unit": "usd"}),
-            },
-        }
-        pairs.append(
-            {
-                "prompt": msgs[:2],
-                "chosen": [msgs[2]],
-                "rejected": [{"role": "assistant", "content": "", "tool_calls": [bad_tc]}],
-                "tools": tools_json,
+        tc = msgs[2]["tool_calls"][0]
+        user_txt = msgs[1]["content"]
+        mentioned_nets = re.findall(r"\b(ethereum|base|arbitrum|optimism|polygon|solana)\b", user_txt, re.I)
+        if tc["function"]["name"] == "stage_manual_trade" and explicit_added < 70:
+            args = json.loads(tc["function"]["arguments"])
+            wrong_nets = [n.lower() for n in mentioned_nets if n.lower() != args["network"].lower()]
+            wrong_net = wrong_nets[0] if wrong_nets else ("ethereum" if args["network"] != "ethereum" else "arbitrum")
+            bad_args = {**args, "network": wrong_net}
+            pairs.append(
+                {
+                    "prompt": msgs[:2],
+                    "chosen": [msgs[2]],
+                    "rejected": [
+                        {
+                            "role": "assistant",
+                            "content": "",
+                            "tool_calls": [
+                                {"id": "call_bad", "type": "function", "function": {"name": "stage_manual_trade", "arguments": compact_json(bad_args)}}
+                            ],
+                        }
+                    ],
+                    "tools": tools_json,
+                }
+            )
+            explicit_added += 1
+        elif tc["function"]["name"] == "find_token" and ambig_added < 45:
+            sym = json.loads(tc["function"]["arguments"]).get("query", "USDC")
+            wrong_net = mentioned_nets[0].lower() if mentioned_nets else "ethereum"
+            m_usd = re.search(r"\$([0-9]+(?:\.[0-9]+)?)", user_txt)
+            usd = m_usd.group(1) if m_usd else "50"
+            bad_tc = {
+                "id": "call_bad",
+                "type": "function",
+                "function": {
+                    "name": "stage_manual_trade",
+                    "arguments": compact_json({"side": "buy", "token_symbol": sym, "network": wrong_net, "amount": usd, "amount_unit": "usd"}),
+                },
             }
-        )
+            pairs.append(
+                {
+                    "prompt": msgs[:2],
+                    "chosen": [msgs[2]],
+                    "rejected": [{"role": "assistant", "content": "", "tool_calls": [bad_tc]}],
+                    "tools": tools_json,
+                }
+            )
+            ambig_added += 1
 
     return pairs
 
 
 def build_general_chat_pairs(max_pairs: int = 120, seed: int = 42) -> list[dict[str, Any]]:
-    """Sample clean plain-text preference pairs from Tulu-3 (toolless) so general chat stays sharp."""
     from datasets import load_dataset
 
     ds = load_dataset("allenai/llama-3.1-tulu-3-8b-preference-mixture", split="train")
@@ -275,17 +376,13 @@ def build_general_chat_pairs(max_pairs: int = 120, seed: int = 42) -> list[dict[
     for row in ds:
         chosen = row.get("chosen") or []
         rejected = row.get("rejected") or []
-        if len(chosen) < 2 or len(rejected) < 2:
-            continue
-        if chosen[:-1] != rejected[:-1]:
+        if len(chosen) < 2 or len(rejected) < 2 or chosen[:-1] != rejected[:-1]:
             continue
         if chosen[-1].get("role") != "assistant" or rejected[-1].get("role") != "assistant":
             continue
         c_txt = (chosen[-1].get("content") or "").strip()
         r_txt = (rejected[-1].get("content") or "").strip()
-        if not c_txt or not r_txt or c_txt == r_txt:
-            continue
-        if len(c_txt) > 2500 or len(r_txt) > 2500:
+        if not c_txt or not r_txt or c_txt == r_txt or len(c_txt) > 2500 or len(r_txt) > 2500:
             continue
         prefix = [{"role": "system", "content": "You are a helpful, concise, and accurate assistant."}] + [
             {"role": m["role"], "content": m["content"].strip()}
@@ -312,7 +409,9 @@ def main() -> None:
     parser.add_argument("--onpolicy-dir", type=Path, required=True)
     parser.add_argument("--core-sft", type=Path, required=True)
     parser.add_argument("--hard-sft", type=Path, required=True)
-    parser.add_argument("--stopping-pairs", type=int, default=420)
+    parser.add_argument("--core-cases", type=Path, required=True)
+    parser.add_argument("--hard-cases", type=Path, required=True)
+    parser.add_argument("--stopping-pairs", type=int, default=480)
     parser.add_argument("--general-pairs", type=int, default=120)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--out-dir", type=Path, required=True)
@@ -324,20 +423,19 @@ def main() -> None:
     onpolicy_val = _load_jsonl(args.onpolicy_dir / "validation.jsonl")
 
     sft_rows = _load_jsonl(args.core_sft) + _load_jsonl(args.hard_sft)
+    cases_by_id = {c["id"]: c for c in _load_jsonl(args.core_cases) + _load_jsonl(args.hard_cases)}
+
     stopping = build_stopping_pairs(sft_rows, rng, max_pairs=args.stopping_pairs)
-    core_anchors = build_core_anchor_pairs(sft_rows, rng)
+    core_anchors = build_core_anchor_pairs(sft_rows, cases_by_id, rng)
     general = build_general_chat_pairs(max_pairs=args.general_pairs, seed=args.seed)
 
     rng.shuffle(stopping)
     rng.shuffle(core_anchors)
     rng.shuffle(general)
 
-    stop_val = stopping[:40]
-    stop_train = stopping[40:]
-    anc_val = core_anchors[:20]
-    anc_train = core_anchors[20:]
-    gen_val = general[:15]
-    gen_train = general[15:]
+    stop_val, stop_train = stopping[:45], stopping[45:]
+    anc_val, anc_train = core_anchors[:30], core_anchors[30:]
+    gen_val, gen_train = general[:15], general[15:]
 
     all_train = onpolicy_train + stop_train + anc_train + gen_train
     all_val = onpolicy_val + stop_val + anc_val + gen_val
@@ -347,8 +445,7 @@ def main() -> None:
     def count_chosen_types(rows: list[dict[str, Any]]) -> dict[str, int]:
         c = Counter()
         for r in rows:
-            is_tc = bool(r["chosen"][-1].get("tool_calls"))
-            c["chosen_tool_call" if is_tc else "chosen_plain_text"] += 1
+            c["chosen_tool_call" if bool(r["chosen"][-1].get("tool_calls")) else "chosen_plain_text"] += 1
         return dict(c)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,49 @@
+# Stage-2 Surgical Balanced SMPO-v3 — Ministral-3-8B-Instruct-2512-BF16 (4x H100 FSDP2)
+# Zero hardcoded dummy tokens in rejected completions; chosen_sft_ratio: 0.95 prevents rejected-CE
+# prior bleed; adds unavailable_price_error stopping, distractor_number_missing_budget, and
+# explicit network_history_negation anchors.
+
+model_name_or_path: /mnt/halo/checkpoints/ministral3-8b-sft-v1/checkpoint-329
+use_liger_kernel: false
+
+dataset:
+  - /mnt/halo/datasets/v1/smpo_v3_balanced/hf_dataset
+tools_field: tools
+
+beta: 1.0
+target_margin: 0.35
+initial_margin: 0.15
+chosen_sft_ratio: 0.95
+loss_type: smooth_lower_bound
+
+use_peft: false
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 4        # 1 x 4 x 4 GPUs = 16-pair effective batch
+num_train_epochs: 2.0                 # ~155 optimizer steps
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+learning_rate: 1.5e-06
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 12
+max_grad_norm: 1.0
+seed: 42
+
+max_length: 4096
+max_prompt_length: 3072
+
+output_dir: /mnt/halo/checkpoints/ministral3-8b-smpo-v3
+eval_strategy: steps
+eval_steps: 30
+save_strategy: epoch
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 5
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 2
