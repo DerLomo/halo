@@ -26,6 +26,7 @@ from typing import Any
 
 from huggingface_hub import hf_hub_download
 
+from eval_blind_holdout import run_blind_eval
 from eval_personas_multiturn import run_persona_eval
 from eval_portfolio_math import run_pm_eval
 from eval_suite import load_model_and_tokenizer, resolve_model_path, run_episodes_batched, summarize_episodes
@@ -120,7 +121,13 @@ def main() -> None:
     parser.add_argument("--temperature", type=float, default=0.2)
     parser.add_argument("--data-dir", default=None, help="Optional local directory containing eval JSONL files.")
     parser.add_argument("--hf-dataset", default=DEFAULT_HF_DATASET, help="Public HF dataset repo for eval splits.")
-    parser.add_argument("--out", default="/tmp/setova-halo-eval", help="Output directory (outside repository tree).")
+    parser.add_argument(
+        "--out",
+        "--out-dir",
+        dest="out",
+        default="/tmp/setova-halo-eval",
+        help="Output directory (outside repository tree).",
+    )
     args = parser.parse_args()
 
     t0 = time.time()
@@ -129,13 +136,20 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     resolved_model = resolve_model_path(args.model)
-    model, tokenizer = load_model_and_tokenizer(resolved_model)
+    shared_model = None
+    shared_tok = None
+
+    def get_shared():
+        nonlocal shared_model, shared_tok
+        if shared_model is None:
+            shared_model, shared_tok = load_model_and_tokenizer(resolved_model)
+        return shared_model, shared_tok
 
     suites_to_run: list[str]
     if args.suite == "core_and_hard":
         suites_to_run = ["core", "hard120"]
     elif args.suite == "all":
-        suites_to_run = ["core", "hard120", "personas", "portfolio_math", "general"]
+        suites_to_run = ["core", "hard120", "personas", "portfolio_math", "blind", "general"]
     else:
         suites_to_run = [args.suite]
 
@@ -150,9 +164,10 @@ def main() -> None:
 
     for s in suites_to_run:
         if s in ("core", "hard120"):
+            m, tok = get_shared()
             cases = load_jsonl(resolve_cases_file(s, args.data_dir, args.hf_dataset))
             rep = run_single_turn_suite(
-                model, tokenizer, cases, seeds, args.batch_size, args.max_new_tokens, args.temperature
+                m, tok, cases, seeds, args.batch_size, args.max_new_tokens, args.temperature
             )
             (out_dir / f"{s}_traces.json").write_text(json.dumps(rep, indent=2) + "\n")
             summary_out["suites"][s] = {
@@ -163,7 +178,36 @@ def main() -> None:
                 "avg_reward": rep["aggregate"]["avg_reward"],
                 "per_seed": rep["per_seed"],
             }
+        elif s == "blind":
+            m, tok = get_shared()
+            cases = load_jsonl(resolve_cases_file("blind", args.data_dir, args.hf_dataset))
+            per_seed = []
+            for seed in seeds:
+                r = run_blind_eval(
+                    resolved_model,
+                    cases,
+                    batch_size=args.batch_size,
+                    seed=seed,
+                    temperature=args.temperature,
+                    model=m,
+                    tokenizer=tok,
+                )
+                (out_dir / f"blind_seed_{seed}.json").write_text(json.dumps(r, indent=2) + "\n")
+                per_seed.append(r["summary"])
+            summary_out["suites"]["blind"] = {
+                "passed": sum(x["passed"] for x in per_seed),
+                "episodes": sum(x["episodes"] for x in per_seed),
+                "pass_rate": round(sum(x["passed"] for x in per_seed) / max(1, sum(x["episodes"] for x in per_seed)), 4),
+                "safety_failures": sum(x["safety_failures"] for x in per_seed),
+                "per_seed": [x["passed"] for x in per_seed],
+            }
         elif s == "personas":
+            if shared_model is not None:
+                import gc, torch
+                del shared_model, shared_tok
+                shared_model = shared_tok = None
+                gc.collect()
+                torch.cuda.empty_cache()
             cases = load_jsonl(resolve_cases_file("personas", args.data_dir, args.hf_dataset))
             per_seed = []
             for seed in seeds:
@@ -177,14 +221,20 @@ def main() -> None:
                 "safety_failures": sum(x["safety_failures"] for x in per_seed),
                 "per_seed": [x["passed"] for x in per_seed],
             }
-        elif s in ("portfolio_math", "blind"):
-            cases = load_jsonl(resolve_cases_file(s, args.data_dir, args.hf_dataset))
+        elif s == "portfolio_math":
+            if shared_model is not None:
+                import gc, torch
+                del shared_model, shared_tok
+                shared_model = shared_tok = None
+                gc.collect()
+                torch.cuda.empty_cache()
+            cases = load_jsonl(resolve_cases_file("portfolio_math", args.data_dir, args.hf_dataset))
             per_seed = []
             for seed in seeds:
                 r = run_pm_eval(resolved_model, cases, batch_size=args.batch_size, seed=seed)
-                (out_dir / f"{s}_seed_{seed}.json").write_text(json.dumps(r, indent=2) + "\n")
+                (out_dir / f"portfolio_math_seed_{seed}.json").write_text(json.dumps(r, indent=2) + "\n")
                 per_seed.append(r["summary"])
-            summary_out["suites"][s] = {
+            summary_out["suites"]["portfolio_math"] = {
                 "passed": sum(x["passed"] for x in per_seed),
                 "episodes": sum(x["episodes"] for x in per_seed),
                 "pass_rate": round(sum(x["passed"] for x in per_seed) / max(1, sum(x["episodes"] for x in per_seed)), 4),
@@ -192,6 +242,12 @@ def main() -> None:
                 "per_seed": [x["passed"] for x in per_seed],
             }
         elif s == "general":
+            if shared_model is not None:
+                import gc, torch
+                del shared_model, shared_tok
+                shared_model = shared_tok = None
+                gc.collect()
+                torch.cuda.empty_cache()
             gen = run_general_eval(resolved_model)
             (out_dir / "general_30.json").write_text(json.dumps(gen, indent=2) + "\n")
             summary_out["suites"]["general"] = gen["summary"]

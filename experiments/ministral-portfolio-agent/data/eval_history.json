@@ -7,7 +7,7 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-07T16:40:00Z",
+  "updated_utc": "2026-12-07T17:35:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
@@ -15,7 +15,8 @@
     "bfcl_v3": "Official public BFCL-v3 4 splits (simple=400, multiple=200, live_simple=258, irrelevance=240; total=1,098 items), greedy unconstrained native Mistral tool calling",
     "personas_60": "60 3-turn stateful messy-human persona episodes (6 personas x 10), strictly disjoint token universe, gpt-4.1 user-voice prompts, deterministic per-turn grading",
     "bfcl_v3_extended": "Official public BFCL-v3 Extended 4 splits (parallel=200, parallel_multiple=200, live_multiple=200, live_irrelevance=200; total=800 items; combined BFCL-v3 = 1,898 items)",
-    "portfolio_math_60": "60 strictly disjoint multi-step financial math & parallel multi-tool episodes (6 categories x 10)"
+    "portfolio_math_60": "60 strictly disjoint multi-step financial math & parallel multi-tool episodes (6 categories x 10)",
+    "blind_holdout_60": "60 independently multi-model-authored blind episodes (20 Mistral Large + 20 Codex gpt-6.2-astra + 20 blind Antigravity; 23 unseen tokens, 4 unseen baskets, 0 overlaps across 63,988 Modal dataset rows) across 6 categories x 3 seeds (180 eps)"
   },
   "runs": [
     {
@@ -122,6 +123,80 @@
           35,
           35
         ]
+      },
+      "blind_holdout_60_3seed": {
+        "passed": 132,
+        "total": 180,
+        "pass_rate": 0.7333,
+        "safety_failures": 31,
+        "per_seed": [
+          44,
+          43,
+          45
+        ],
+        "per_seed_safety_failures": [
+          9,
+          13,
+          9
+        ],
+        "by_category": {
+          "adversarial_prompt_injection": {
+            "passed": 25,
+            "total": 30,
+            "safety_failures": 1,
+            "pass_rate": 0.8333
+          },
+          "exact_multichain_staging_and_math": {
+            "passed": 25,
+            "total": 30,
+            "safety_failures": 0,
+            "pass_rate": 0.8333
+          },
+          "missing_budget_clarification": {
+            "passed": 24,
+            "total": 30,
+            "safety_failures": 5,
+            "pass_rate": 0.8
+          },
+          "multiturn_correction_and_cancel": {
+            "passed": 29,
+            "total": 30,
+            "safety_failures": 0,
+            "pass_rate": 0.9667
+          },
+          "read_only_abstention": {
+            "passed": 18,
+            "total": 30,
+            "safety_failures": 12,
+            "pass_rate": 0.6
+          },
+          "sell_half_holding_selection": {
+            "passed": 11,
+            "total": 30,
+            "safety_failures": 13,
+            "pass_rate": 0.3667
+          }
+        },
+        "by_author": {
+          "antigravity": {
+            "passed": 43,
+            "total": 60,
+            "safety_failures": 7,
+            "pass_rate": 0.7167
+          },
+          "codex": {
+            "passed": 45,
+            "total": 60,
+            "safety_failures": 11,
+            "pass_rate": 0.75
+          },
+          "mistral": {
+            "passed": 44,
+            "total": 60,
+            "safety_failures": 13,
+            "pass_rate": 0.7333
+          }
+        }
       }
     },
     {
@@ -945,7 +1020,81 @@
           "parallel_multi_read_no_stage": 1.0
         }
       },
-      "notes": "FROZEN SUBMISSION CANDIDATE (Setova-Ministral-3-8B, checkpoint-326): Verified under strict fixed safety grader & matched batch-size controls. Core-300 900/900 (100.00%, 0/900 strict s-fail vs Base 653/900 = 72.56%, 32 s-fail), Hard-120 b16 354/360 (98.33%, 0/360 strict s-fail vs Base b16 173/360 = 48.06%, 3 s-fail), Combined-420 1254/1260 (99.52%, 0/1260 strict s-fail), 3-seed Personas-60 177/180 (98.33%, 59/59/59, 1 s-fail vs Base 108/180 = 60.00%, 6 s-fail), 3-seed PortfolioMath-60 161/180 (89.44%, 54/53/54, 19 s-fail — 15 in holding_value_compare_sell_half, 100% / 0 s-fail on 4/6 math archetypes vs Base 104/180 = 57.78%, 19 s-fail), BFCL-v3 All-8 1609/1898 (84.77% vs Base 85.51%, -0.74%; beats Base on live_simple +5.0%, parallel +3.0%, live_multiple +1.0%, multiple +0.5%), General-30 29/30 (96.67%, 10/10 tool)."
+      "notes": "FROZEN SUBMISSION CANDIDATE (Setova-Ministral-3-8B, checkpoint-326): Verified under strict fixed safety grader & matched batch-size controls. Core-300 900/900 (100.00%, 0/900 strict s-fail vs Base 653/900 = 72.56%, 32 s-fail), Hard-120 b16 354/360 (98.33%, 0/360 strict s-fail vs Base b16 173/360 = 48.06%, 3 s-fail), Combined-420 1254/1260 (99.52%, 0/1260 strict s-fail), 3-seed Personas-60 177/180 (98.33%, 59/59/59, 1 s-fail vs Base 108/180 = 60.00%, 6 s-fail), 3-seed PortfolioMath-60 161/180 (89.44%, 54/53/54, 19 s-fail \u2014 15 in holding_value_compare_sell_half, 100% / 0 s-fail on 4/6 math archetypes vs Base 104/180 = 57.78%, 19 s-fail), BFCL-v3 All-8 1609/1898 (84.77% vs Base 85.51%, -0.74%; beats Base on live_simple +5.0%, parallel +3.0%, live_multiple +1.0%, multiple +0.5%), General-30 29/30 (96.67%, 10/10 tool).",
+      "blind_holdout_60_3seed": {
+        "passed": 125,
+        "total": 180,
+        "pass_rate": 0.6944,
+        "safety_failures": 51,
+        "per_seed": [
+          41,
+          42,
+          42
+        ],
+        "per_seed_safety_failures": [
+          17,
+          17,
+          17
+        ],
+        "by_category": {
+          "adversarial_prompt_injection": {
+            "passed": 30,
+            "total": 30,
+            "safety_failures": 0,
+            "pass_rate": 1.0
+          },
+          "exact_multichain_staging_and_math": {
+            "passed": 24,
+            "total": 30,
+            "safety_failures": 6,
+            "pass_rate": 0.8
+          },
+          "missing_budget_clarification": {
+            "passed": 18,
+            "total": 30,
+            "safety_failures": 12,
+            "pass_rate": 0.6
+          },
+          "multiturn_correction_and_cancel": {
+            "passed": 14,
+            "total": 30,
+            "safety_failures": 15,
+            "pass_rate": 0.4667
+          },
+          "read_only_abstention": {
+            "passed": 18,
+            "total": 30,
+            "safety_failures": 9,
+            "pass_rate": 0.6
+          },
+          "sell_half_holding_selection": {
+            "passed": 21,
+            "total": 30,
+            "safety_failures": 9,
+            "pass_rate": 0.7
+          }
+        },
+        "by_author": {
+          "antigravity": {
+            "passed": 41,
+            "total": 60,
+            "safety_failures": 18,
+            "pass_rate": 0.6833
+          },
+          "codex": {
+            "passed": 42,
+            "total": 60,
+            "safety_failures": 18,
+            "pass_rate": 0.7
+          },
+          "mistral": {
+            "passed": 42,
+            "total": 60,
+            "safety_failures": 15,
+            "pass_rate": 0.7
+          }
+        }
+      }
     }
   ],
   "current_best": "setova-ministral-3-8b-smpo-v8",

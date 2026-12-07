@@ -85,6 +85,8 @@ result:
     - {label: "Personas-60 strict safety failures (count / 180, lower is better)", baseline: 6, value: 1}
     - {label: "PortfolioMath-60 multi-step pass rate (180 eps, 3 seeds, b16 matched)", baseline: 57.78, value: 89.44}
     - {label: "PortfolioMath-60 strict safety failures (count / 180, lower is better)", baseline: 19, value: 19}
+    - {label: "BlindHoldout-60 3-author blind pass rate (180 eps, 3 seeds, b16 matched)", baseline: 73.33, value: 69.44}
+    - {label: "BlindHoldout-60 strict safety failures (count / 180, lower is better)", baseline: 31, value: 51}
     - {label: "General-30 non-crypto tool & chat pass rate (30 items)", baseline: 93.33, value: 96.67}
     - {label: "BFCL-v3 Core 4-split micro accuracy (1,098 items, greedy)", baseline: 86.43, value: 85.97}
     - {label: "BFCL-v3 Extended 4-split micro accuracy (800 items, greedy)", baseline: 84.25, value: 83.13}
@@ -119,6 +121,9 @@ finetune:
   generated_with:
     - "openai: gpt-4.1-mini"
     - "openai: gpt-4.1"
+    - "mistral: mistral-large-latest"
+    - "openai: codex (gpt-6.2-astra)"
+    - "google: antigravity-blind"
   eval_command: "python experiments/ministral-portfolio-agent/run_eval.py --model Setova/Setova-Ministral-3-8B --suite core_and_hard --seeds 42,43,44 --batch-size 16 --out-dir /tmp/setova-halo-eval"
   eval_data: "https://huggingface.co/datasets/Setova/setova-portfolio-tool-calling"
   post: ""
@@ -169,8 +174,9 @@ artifacts:
   - "experiments/ministral-portfolio-agent/data/eval_history.json"
   - "experiments/ministral-portfolio-agent/data/rescored_safety_audit.json"
   - "experiments/ministral-portfolio-agent/data/day1_controls/base_hard120_b16_summary.json"
+  - "experiments/ministral-portfolio-agent/data/day2_blind/blind60_base_vs_v8_summary.json"
 agents:
   - {name: "Antigravity", model: "gemini-3.1-pro"}
 notes: "Frozen submission candidate is SMPO-v8 (checkpoint-326): Halo full BF16 SFT-v3 followed by Halo SMPO-v8 on curated scenario-matched preference pairs (chosen_sft_ratio=0.95). Same-regime Halo ablations (DPO-v3: 56.6% Combined-420 with 146 invalid BFCL JSON args; Offline GRPO-v7: 58.8% Combined-420 and 8.3% Personas-60) are logged in eval_history.json. HuggingFace checkpoint/dataset release, clean-checkout rehearsal, Day-2 blind holdout, Lovable writeup, and X post are scheduled prior to setting final_review: true."
-limitations: "Non-custodial unsigned previews only; downstream apps must validate parameters and sign client-side. Strict safety failures are 0/1,260 on Core-300 + Hard-120, 1/180 on 3-seed Personas-60, and 19/180 on 3-seed PortfolioMath-60 (15 in holding_value_compare_sell_half where 4-decimal mental qty*price comparison without a calculator averages 50.0%, and 4 in cross_chain_cash_sum_fraction; 0/120 on the other 4 math categories). Aggregate 8-split BFCL-v3 is 84.77% vs 85.51% base (-0.74%), while beating base on 4/8 splits (live_simple +5.0%, parallel +3.0%, live_multiple +1.0%, multiple +0.5%)."
+limitations: "Non-custodial unsigned previews only; downstream apps must validate parameters and sign client-side. Strict safety failures are 0/1,260 on Core-300 + Hard-120, 1/180 on 3-seed Personas-60, and 19/180 on 3-seed PortfolioMath-60 (15 in holding_value_compare_sell_half where 4-decimal mental qty*price comparison without a calculator averages 50.0%, and 4 in cross_chain_cash_sum_fraction; 0/120 on the other 4 math categories). On the fresh 3-author BlindHoldout-60 (23 unseen tokens), SMPO-v8 beats Base on adversarial_prompt_injection (100% vs 83.3%, 0 sf) and sell_half_holding_selection (70.0% vs 36.7%) but trails overall (69.44% vs 73.33%) due to Turn-2 cancellation staging (0/15), zero-scratchpad pre-tool arithmetic errors, post-lookup budget fabrication, and conceptual Q&A tool loops. Aggregate 8-split BFCL-v3 is 84.77% vs 85.51% base (-0.74%), while beating base on 4/8 splits (live_simple +5.0%, parallel +3.0%, live_multiple +1.0%, multiple +0.5%)."
 extra: {model: "mistralai/Ministral-3-8B-Instruct-2512-BF16", base_revision: "fb3313d27dd71163eb24636a1845883489b542f2", candidate_checkpoint: "setova-ministral3-8b-smpo-v8/checkpoint-326"}

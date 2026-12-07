@@ -1219,6 +1219,103 @@ def rescore_archived_traces() -> dict:
     return report
 
 
+@app.function(
+    image=hopper_image,
+    gpu="H100:1",
+    timeout=1800,
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+)
+def evaluate_blind_holdout(
+    model_path: str,
+    tag: str,
+    seed: int = 42,
+    batch_size: int = 16,
+    temperature: float = 0.2,
+) -> dict:
+    """Evaluate a model on the independently multi-model-authored BlindHoldout-60 suite."""
+    _ensure_dirs()
+    volume.reload()
+    out_dir = Path("/mnt/halo/evals") / tag
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_json = out_dir / f"blind60_seed_{seed}.json"
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/eval_blind_holdout.py",
+            "--model",
+            model_path,
+            "--cases",
+            "/workspace/experiments/ministral-portfolio-agent/data/blind_holdout.jsonl",
+            "--batch-size",
+            str(batch_size),
+            "--seed",
+            str(seed),
+            "--temperature",
+            str(temperature),
+            "--out",
+            str(out_json),
+        ]
+    )
+    volume.commit()
+    return json.loads(out_json.read_text())["summary"]
+
+
+@app.function(
+    image=hopper_image,
+    timeout=600,
+    volumes={"/mnt/halo": volume},
+)
+def audit_blind_leakage() -> dict:
+    """Verify 0 exact prompt overlap between BlindHoldout-60 and every training/eval file on Modal."""
+    volume.reload()
+    blind_path = Path("/workspace/experiments/ministral-portfolio-agent/data/blind_holdout.jsonl")
+    blind_rows = [json.loads(line) for line in blind_path.open() if line.strip()]
+    blind_prompts: set[str] = set()
+    for r in blind_rows:
+        for t in r["turns"]:
+            blind_prompts.add(t["user"].strip().lower())
+
+    scanned_files = 0
+    scanned_rows = 0
+    overlaps = 0
+    for fp in sorted(Path("/mnt/halo/datasets").rglob("*.jsonl")):
+        scanned_files += 1
+        with fp.open("r", encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                scanned_rows += 1
+                msgs = obj.get("prompt") or obj.get("messages") or []
+                if isinstance(msgs, str):
+                    if msgs.strip().lower() in blind_prompts:
+                        overlaps += 1
+                elif isinstance(msgs, list):
+                    for m in msgs:
+                        if isinstance(m, dict) and m.get("role") == "user":
+                            c = str(m.get("content", "")).strip().lower()
+                            if c in blind_prompts:
+                                overlaps += 1
+                if "turns" in obj and isinstance(obj["turns"], list):
+                    for t in obj["turns"]:
+                        c = str(t.get("user", t) if isinstance(t, dict) else t).strip().lower()
+                        if c in blind_prompts:
+                            overlaps += 1
+    rep = {
+        "blind_cases": len(blind_rows),
+        "blind_user_turns": len(blind_prompts),
+        "scanned_modal_jsonl_files": scanned_files,
+        "scanned_modal_rows": scanned_rows,
+        "exact_overlaps": overlaps,
+    }
+    print("=== BLIND LEAKAGE AUDIT ===", json.dumps(rep, indent=2), flush=True)
+    return rep
+
+
 @app.local_entrypoint()
 def main(
     action: str = "phase2_all",
@@ -1618,5 +1715,17 @@ def main(
         print("=== BASE PERSONAS 3-SEED ===", json.dumps([bp42.get(), bp43.get(), bp44.get()], indent=2), flush=True)
         print("=== BASE PM-60 3-SEED ===", json.dumps([bpm42.get(), bpm43.get(), bpm44.get()], indent=2), flush=True)
         print("=== SMPO-V8 PM-60 3-SEED ===", json.dumps([v8pm42.get(), v8pm43.get(), v8pm44.get()], indent=2), flush=True)
+    elif action == "run_day2_blind":
+        leak_c = audit_blind_leakage.spawn()
+        smpo8 = "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v8"
+        b42 = evaluate_blind_holdout.spawn(MODEL_ID, "base-ministral3-8b", seed=42, batch_size=16, temperature=0.2)
+        b43 = evaluate_blind_holdout.spawn(MODEL_ID, "base-ministral3-8b", seed=43, batch_size=16, temperature=0.2)
+        b44 = evaluate_blind_holdout.spawn(MODEL_ID, "base-ministral3-8b", seed=44, batch_size=16, temperature=0.2)
+        v42 = evaluate_blind_holdout.spawn(smpo8, "setova-smpo-v8-ministral3-8b", seed=42, batch_size=16, temperature=0.2)
+        v43 = evaluate_blind_holdout.spawn(smpo8, "setova-smpo-v8-ministral3-8b", seed=43, batch_size=16, temperature=0.2)
+        v44 = evaluate_blind_holdout.spawn(smpo8, "setova-smpo-v8-ministral3-8b", seed=44, batch_size=16, temperature=0.2)
+        print("=== LEAKAGE AUDIT ===", json.dumps(leak_c.get(), indent=2), flush=True)
+        print("=== BASE BLIND-60 3-SEED ===", json.dumps([b42.get(), b43.get(), b44.get()], indent=2), flush=True)
+        print("=== SMPO-V8 BLIND-60 3-SEED ===", json.dumps([v42.get(), v43.get(), v44.get()], indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")
