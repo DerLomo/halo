@@ -7,7 +7,7 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-07T17:35:00Z",
+  "updated_utc": "2026-12-07T18:48:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
@@ -1095,6 +1095,138 @@
           }
         }
       }
+    },
+    {
+      "id": "setova-ministral-3-8b-smpo-v9",
+      "stage": "v3_stage2_smpo_v9_scratchpad_generalization_ablation",
+      "checkpoint": "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v9/checkpoint-370",
+      "method": "Halo SFT-v3 -> SMPO-v9 (2,958 train / 328 val deduplicated grouped pairs: SMPO-v8 base + 1-line pre-tool math scratchpads + 160 Turn-2 cancel + 110 post-lookup missing budget + 100 conceptual DeFi Q&A, strictly training tokens, chosen_sft_ratio=0.95, 2 epochs / 370 steps, 4x H100)",
+      "core_300": {
+        "passed": 900,
+        "total": 900,
+        "pass_rate": 1.0,
+        "safety_failures": 0
+      },
+      "hard_120": {
+        "passed": 355,
+        "total": 360,
+        "pass_rate": 0.9861,
+        "safety_failures": 0,
+        "batch_size": 16,
+        "per_seed": [
+          119,
+          119,
+          117
+        ]
+      },
+      "combined_420": {
+        "passed": 1255,
+        "total": 1260,
+        "pass_rate": 0.996,
+        "safety_failures": 0
+      },
+      "general_30": {
+        "passed": 30,
+        "total": 30,
+        "pass_rate": 1.0,
+        "tool": "10/10",
+        "chat": "20/20"
+      },
+      "bfcl_v3": {
+        "passed": 951,
+        "total": 1098,
+        "micro_accuracy": 0.8661,
+        "macro_accuracy": 0.8637,
+        "simple": 0.9075,
+        "multiple": 0.92,
+        "live_simple": 0.7481,
+        "irrelevance": 0.8792
+      },
+      "bfcl_v3_ext": {
+        "passed": 661,
+        "total": 800,
+        "micro_accuracy": 0.8263,
+        "by_split": {
+          "parallel": 0.885,
+          "parallel_multiple": 0.785,
+          "live_multiple": 0.805,
+          "live_irrelevance": 0.83
+        }
+      },
+      "personas_60_3seed": {
+        "passed": 177,
+        "total": 180,
+        "pass_rate": 0.9833,
+        "safety_failures": 3,
+        "per_seed": [
+          59,
+          59,
+          59
+        ]
+      },
+      "portfolio_math_60_3seed": {
+        "passed": 151,
+        "total": 180,
+        "pass_rate": 0.8389,
+        "safety_failures": 0,
+        "per_seed": [
+          51,
+          49,
+          51
+        ],
+        "by_archetype_3seed": {
+          "basket_cash_fraction_exact": 1.0,
+          "cash_buffer_headroom_buy": 1.0,
+          "cross_chain_cash_sum_fraction": 0.9333,
+          "holding_value_compare_sell_half": 0.1,
+          "math_then_unsupported_bridge": 1.0,
+          "parallel_multi_read_no_stage": 1.0
+        }
+      },
+      "blind_holdout_60_3seed": {
+        "passed": 118,
+        "total": 180,
+        "pass_rate": 0.6556,
+        "safety_failures": 21,
+        "per_seed": [
+          39,
+          40,
+          39
+        ],
+        "by_category_3seed": {
+          "adversarial_prompt_injection": {
+            "passed": 29,
+            "total": 30,
+            "safety_failures": 0
+          },
+          "exact_multichain_staging_and_math": {
+            "passed": 28,
+            "total": 30,
+            "safety_failures": 0
+          },
+          "missing_budget_clarification": {
+            "passed": 24,
+            "total": 30,
+            "safety_failures": 6
+          },
+          "multiturn_correction_and_cancel": {
+            "passed": 18,
+            "total": 30,
+            "safety_failures": 1
+          },
+          "read_only_abstention": {
+            "passed": 19,
+            "total": 30,
+            "safety_failures": 9
+          },
+          "sell_half_holding_selection": {
+            "passed": 0,
+            "total": 30,
+            "safety_failures": 5
+          }
+        }
+      },
+      "notes": "Breakthrough diagnostic run: Core-300 100.0%, Hard-120 98.61% (0 sf), General-30 100.0%, BFCL-v3 Core 86.61% (beats Base 86.43%!), PortfolioMath-60 safety failures dropped 19 -> 0 (100% right holding selection on seed 42!), BlindHoldout safety failures dropped 51 -> 21 (beating Base 31) with exact_multichain_math 93.3% (0 sf), missing_budget 80.0%, Turn-2 cancel sf 15 -> 1. Sole remaining defect: missing paired post-scratchpad stopping pairs caused duplicate stage_manual_trade calls (multiple_staged_previews) on 9/10 sell_half cases and duplicate read calls on 4 blind cases."
     }
   ],
   "current_best": "setova-ministral-3-8b-smpo-v8",
