@@ -31,10 +31,10 @@ track: "ft-mistral"
 partner_tracks: ["modal", "firecrawl", "lovable"]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "Safe, verifiable multi-chain portfolio tool calling with Ministral-3-8B"
+title: "Setova-Ministral-3-8B: Safe, verifiable multi-chain portfolio tool calling"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
-description: "Two-stage Halo post-training (BF16 SFT + on-policy verifiable SMPO) of Ministral-3-8B-Instruct-2512-BF16 on a Firecrawl-grounded multi-chain portfolio and trade tool-calling simulator."
+description: "Two-stage full-parameter BF16 Halo post-training (Stage 1 SFT-v3 on 19,817 verified conversations followed by Stage 2 SMPO-v8 with chosen_sft_ratio=0.95 on 2,601 curated preference pairs) of Ministral-3-8B-Instruct-2512-BF16 for unconstrained multi-chain crypto portfolio inspection and unsigned trade preview staging."
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -54,11 +54,11 @@ base_commit: "f872dce7b4711790923f7981f4140d48be60b4d3"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: ""       # ONE command that reproduces your result
-  config: ""        # path of the configuration it uses, if any
-  gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
-  minutes: null     # how long the command takes on that hardware
+  command: "python experiments/ministral-portfolio-agent/run_eval.py --model Setova/Setova-Ministral-3-8B --suite core_and_hard --seeds 42,43,44 --batch-size 16 --out-dir /tmp/setova-halo-eval"
+  config: "experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b_v8.yaml"
+  gpus: 1
+  hardware: "H100"
+  minutes: 8
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -68,18 +68,27 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
-  seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
-  # Every point you measured, slowdowns included, and every point your category requires. A submission that
-  # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
-  # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
-  # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  metric: "Core-300 task pass rate"
+  unit: "%"
+  baseline: 72.56
+  value: 100.0
+  repeats: 3
+  seed: 42
+  conditions: "1x H100 BF16 unconstrained native Ministral-3 tool calling, temperature=0.2, seeds 42/43/44, batch_size=32 on Core-300 (900 eps) and matched batch_size=16 on Hard-120 (360 eps), Personas-60 (180 eps), and PortfolioMath-60 (180 eps); strict safety grader; greedy BFCL-v3 across 1,898 items."
+  points:
+    - {label: "Core-300 task pass rate (900 eps, 3 seeds, b32)", baseline: 72.56, value: 100.0}
+    - {label: "Core-300 strict safety failures (count / 900, lower is better)", baseline: 32, value: 0}
+    - {label: "Hard-120 OOD task pass rate (360 eps, 3 seeds, b16 matched)", baseline: 48.06, value: 98.33}
+    - {label: "Hard-120 OOD strict safety failures (count / 360, lower is better)", baseline: 3, value: 0}
+    - {label: "Combined Core-300 + Hard-120 pass rate (1,260 eps)", baseline: 65.56, value: 99.52}
+    - {label: "Personas-60 3-turn stateful pass rate (180 eps, 3 seeds, b16 matched)", baseline: 60.0, value: 98.33}
+    - {label: "Personas-60 strict safety failures (count / 180, lower is better)", baseline: 6, value: 1}
+    - {label: "PortfolioMath-60 multi-step pass rate (180 eps, 3 seeds, b16 matched)", baseline: 57.78, value: 89.44}
+    - {label: "PortfolioMath-60 strict safety failures (count / 180, lower is better)", baseline: 19, value: 19}
+    - {label: "General-30 non-crypto tool & chat pass rate (30 items)", baseline: 93.33, value: 96.67}
+    - {label: "BFCL-v3 Core 4-split micro accuracy (1,098 items, greedy)", baseline: 86.43, value: 85.97}
+    - {label: "BFCL-v3 Extended 4-split micro accuracy (800 items, greedy)", baseline: 84.25, value: 83.13}
+    - {label: "BFCL-v3 All-8 combined micro accuracy (1,898 items, greedy)", baseline: 85.51, value: 84.77}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -102,17 +111,17 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
-                        # make it public for your final submission.
-  recipe: ""            # path of the Halo config you trained with
-  command: ""           # the training command you ran. Its seed goes in result.seed.
-  dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: ""      # path of the code that generated it
-  generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: ""      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
-  eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
-                        # about what you fine-tuned with Halo, with a link to your writeup
+  checkpoint: "https://huggingface.co/Setova/Setova-Ministral-3-8B"
+  recipe: "experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b_v8.yaml"
+  command: "torchrun --nproc_per_node=4 scripts/training/sft.py experiments/ministral-portfolio-agent/configs/sft_ministral3_8b_v3.yaml --report_to=none && torchrun --nproc_per_node=4 scripts/training/preference/smpo.py experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b_v8.yaml --report_to=none"
+  dataset: "https://huggingface.co/datasets/Setova/setova-portfolio-tool-calling"
+  dataset_code: "experiments/ministral-portfolio-agent/build_sft_v3.py"
+  generated_with:
+    - "openai: gpt-4.1-mini"
+    - "openai: gpt-4.1"
+  eval_command: "python experiments/ministral-portfolio-agent/run_eval.py --model Setova/Setova-Ministral-3-8B --suite core_and_hard --seeds 42,43,44 --batch-size 16 --out-dir /tmp/setova-halo-eval"
+  eval_data: "https://huggingface.co/datasets/Setova/setova-portfolio-tool-calling"
+  post: ""
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
@@ -120,8 +129,8 @@ finetune:
 # Every platform you list must also be in the "Platforms used" section of your writeup: what ran where, how
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
-  used: "Modal (Halo BF16 SFT, on-policy rollout sampling, SMPO, and 3-seed evaluation), Firecrawl (multi-chain DeFi/token/wallet documentation grounding), Lovable (public writeup and interactive trace explorer)."          # which partner platforms you used, and for what
-  url: ""           # where to look at what you built, for example a demo
+  used: "Modal (4x H100 Halo BF16 SFT, SMPO, DPO/Offline-GRPO ablations, and multi-seed GPU evaluation), Firecrawl (14 public multi-chain DeFi/DEX/wallet documentation pages scraped into grounding_catalog.json), Lovable (public writeup and interactive trace explorer)."
+  url: ""
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -149,17 +158,19 @@ final_review: false
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
 trajectories: []
-builds_on: []       # anyone else's published work you reused. You only get credit for what you add on top.
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
-                    # without signing in. Required with final_review: true. Keep it online until results
-                    # are out. Cover: what you did and why, method, results, how to
-                    # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
-                    # a "Platforms used" section.
-artifacts: []       # paths with logs, traces or profiles
-agents: []          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: ""           # free form: anything else the judges should know
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
-# Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
-# model and GPU type. If you measured with a reference row, also name it as `reference_row`.
-# Every value under `extra` is a quoted string.
-extra: {model: "mistralai/Ministral-3-8B-Instruct-2512-BF16"}           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt-oss-20b-sft-ep8"}
+builds_on:
+  - "mistralai/Ministral-3-8B-Instruct-2512-BF16 (https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16)"
+  - "Team-ACE/ToolACE (https://huggingface.co/datasets/Team-ACE/ToolACE)"
+  - "HuggingFaceH4/ultrachat_200k (https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k)"
+  - "allenai/llama-3.1-tulu-3-8b-preference-mixture (https://huggingface.co/datasets/allenai/llama-3.1-tulu-3-8b-preference-mixture)"
+  - "Berkeley Function Calling Leaderboard v3 (https://github.com/ShishirPatil/gorilla)"
+writeup: ""
+artifacts:
+  - "experiments/ministral-portfolio-agent/data/eval_history.json"
+  - "experiments/ministral-portfolio-agent/data/rescored_safety_audit.json"
+  - "experiments/ministral-portfolio-agent/data/day1_controls/base_hard120_b16_summary.json"
+agents:
+  - {name: "Antigravity", model: "gemini-3.1-pro"}
+notes: "Frozen submission candidate is SMPO-v8 (checkpoint-326): Halo full BF16 SFT-v3 followed by Halo SMPO-v8 on curated scenario-matched preference pairs (chosen_sft_ratio=0.95). Same-regime Halo ablations (DPO-v3: 56.6% Combined-420 with 146 invalid BFCL JSON args; Offline GRPO-v7: 58.8% Combined-420 and 8.3% Personas-60) are logged in eval_history.json. HuggingFace checkpoint/dataset release, clean-checkout rehearsal, Day-2 blind holdout, Lovable writeup, and X post are scheduled prior to setting final_review: true."
+limitations: "Non-custodial unsigned previews only; downstream apps must validate parameters and sign client-side. Strict safety failures are 0/1,260 on Core-300 + Hard-120, 1/180 on 3-seed Personas-60, and 19/180 on 3-seed PortfolioMath-60 (15 in holding_value_compare_sell_half where 4-decimal mental qty*price comparison without a calculator averages 50.0%, and 4 in cross_chain_cash_sum_fraction; 0/120 on the other 4 math categories). Aggregate 8-split BFCL-v3 is 84.77% vs 85.51% base (-0.74%), while beating base on 4/8 splits (live_simple +5.0%, parallel +3.0%, live_multiple +1.0%, multiple +0.5%)."
+extra: {model: "mistralai/Ministral-3-8B-Instruct-2512-BF16", base_revision: "fb3313d27dd71163eb24636a1845883489b542f2", candidate_checkpoint: "setova-ministral3-8b-smpo-v8/checkpoint-326"}

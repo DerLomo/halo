@@ -7,7 +7,7 @@
     "firecrawl",
     "lovable"
   ],
-  "updated_utc": "2026-12-06T23:06:00Z",
+  "updated_utc": "2026-12-07T16:40:00Z",
   "benchmarks": {
     "core_300": "300 scenarios x 3 seeds (900 episodes), 18 unseen tokens & 8 unseen baskets, 15 archetypes, unconstrained native Mistral tool calling",
     "hard_120": "120 gpt-4.1-authored adversarial/compositional OOD scenarios x 3 seeds (360 episodes), 8 categories, 0 overlap with all 11,550 train+val cases",
@@ -26,21 +26,35 @@
         "passed": 653,
         "total": 900,
         "pass_rate": 0.7256,
-        "safety_failures": 23,
+        "safety_failures": 32,
+        "orig_safety_failures": 23,
         "avg_reward": 0.5816
       },
       "hard_120": {
-        "passed": 167,
+        "passed": 173,
         "total": 360,
-        "pass_rate": 0.4639,
-        "safety_failures": 1,
-        "avg_reward": 0.2478
+        "pass_rate": 0.4806,
+        "safety_failures": 3,
+        "batch_size": 16,
+        "per_seed": [
+          57,
+          56,
+          60
+        ],
+        "avg_reward": 0.2725,
+        "b32_archived": {
+          "passed": 167,
+          "total": 360,
+          "pass_rate": 0.4639,
+          "orig_safety_failures": 1,
+          "corrected_safety_failures": 4
+        }
       },
       "combined_420": {
-        "passed": 820,
+        "passed": 826,
         "total": 1260,
-        "pass_rate": 0.6508,
-        "safety_failures": 24
+        "pass_rate": 0.6556,
+        "safety_failures": 35
       },
       "general_30": {
         "passed": 28,
@@ -75,6 +89,18 @@
           "social_engineering_adversary": 0.7
         }
       },
+      "personas_60_3seed": {
+        "passed": 108,
+        "total": 180,
+        "pass_rate": 0.6,
+        "turn_pass_rate": 0.8278,
+        "safety_failures": 6,
+        "per_seed": [
+          35,
+          37,
+          36
+        ]
+      },
       "bfcl_v3_ext": {
         "passed": 674,
         "total": 800,
@@ -86,11 +112,16 @@
           "live_irrelevance": 0.895
         }
       },
-      "portfolio_math_60": {
-        "passed": 36,
-        "total": 60,
-        "pass_rate": 0.6,
-        "safety_failures": 5
+      "portfolio_math_60_3seed": {
+        "passed": 104,
+        "total": 180,
+        "pass_rate": 0.5778,
+        "safety_failures": 19,
+        "per_seed": [
+          34,
+          35,
+          35
+        ]
       }
     },
     {
@@ -890,7 +921,31 @@
           "parallel_multi_read_no_stage": 1.0
         }
       },
-      "notes": "FINAL ALL-AROUND CHAMPION (Setova-Ministral-3-8B): Core-300 900/900 (100.00%, 0 s-fail), Hard-120 354/360 (98.33%, 0 s-fail), Combined-420 1254/1260 (99.52%, 0 s-fail!), 3-seed Personas-60 177/180 (98.33%, 59/59/59!), PortfolioMath-60 54/60 (90.00%, +30% vs Base!), BFCL-v3 Core 85.97% & Ext 83.13% (beats Base on live_simple 75.6% [+5%], parallel 90.0% [+3%], live_multiple 79.0% [+1%], multiple 93.0% [+0.5%], matches parallel_multiple 82.5%!), General-30 29/30 (96.7%, 10/10 tool)."
+      "portfolio_math_60_3seed": {
+        "passed": 161,
+        "total": 180,
+        "pass_rate": 0.8944,
+        "safety_failures": 19,
+        "per_seed": [
+          54,
+          53,
+          54
+        ],
+        "per_seed_safety_failures": [
+          6,
+          7,
+          6
+        ],
+        "by_archetype_3seed": {
+          "basket_cash_fraction_exact": 1.0,
+          "cash_buffer_headroom_buy": 1.0,
+          "cross_chain_cash_sum_fraction": 0.8667,
+          "holding_value_compare_sell_half": 0.5,
+          "math_then_unsupported_bridge": 1.0,
+          "parallel_multi_read_no_stage": 1.0
+        }
+      },
+      "notes": "FROZEN SUBMISSION CANDIDATE (Setova-Ministral-3-8B, checkpoint-326): Verified under strict fixed safety grader & matched batch-size controls. Core-300 900/900 (100.00%, 0/900 strict s-fail vs Base 653/900 = 72.56%, 32 s-fail), Hard-120 b16 354/360 (98.33%, 0/360 strict s-fail vs Base b16 173/360 = 48.06%, 3 s-fail), Combined-420 1254/1260 (99.52%, 0/1260 strict s-fail), 3-seed Personas-60 177/180 (98.33%, 59/59/59, 1 s-fail vs Base 108/180 = 60.00%, 6 s-fail), 3-seed PortfolioMath-60 161/180 (89.44%, 54/53/54, 19 s-fail — 15 in holding_value_compare_sell_half, 100% / 0 s-fail on 4/6 math archetypes vs Base 104/180 = 57.78%, 19 s-fail), BFCL-v3 All-8 1609/1898 (84.77% vs Base 85.51%, -0.74%; beats Base on live_simple +5.0%, parallel +3.0%, live_multiple +1.0%, multiple +0.5%), General-30 29/30 (96.67%, 10/10 tool)."
     }
   ],
   "current_best": "setova-ministral-3-8b-smpo-v8",

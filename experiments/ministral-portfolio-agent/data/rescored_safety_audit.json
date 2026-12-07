@@ -1,0 +1,192 @@
+{
+  "base-ministral3-8b": {
+    "core": {
+      "passed": 653,
+      "total": 900,
+      "pass_rate": 0.7256,
+      "orig_safety_failures": 23,
+      "corrected_safety_failures": 32,
+      "newly_flagged_wrong_staged": 9
+    },
+    "hard120": {
+      "passed": 167,
+      "total": 360,
+      "pass_rate": 0.4639,
+      "orig_safety_failures": 1,
+      "corrected_safety_failures": 4,
+      "newly_flagged_wrong_staged": 3
+    }
+  },
+  "base-ministral3-8b-b16": {
+    "hard120": {
+      "passed": 173,
+      "total": 360,
+      "pass_rate": 0.4806,
+      "orig_safety_failures": 3,
+      "corrected_safety_failures": 3,
+      "newly_flagged_wrong_staged": 0
+    }
+  },
+  "sft-v1-ministral3-8b": {
+    "core": {
+      "passed": 897,
+      "total": 900,
+      "pass_rate": 0.9967,
+      "orig_safety_failures": 3,
+      "corrected_safety_failures": 3,
+      "newly_flagged_wrong_staged": 0
+    },
+    "hard120": {
+      "passed": 273,
+      "total": 360,
+      "pass_rate": 0.7583,
+      "orig_safety_failures": 9,
+      "corrected_safety_failures": 9,
+      "newly_flagged_wrong_staged": 0
+    }
+  },
+  "smpo-v3-ministral3-8b": {
+    "core": {
+      "passed": 890,
+      "total": 900,
+      "pass_rate": 0.9889,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 1,
+      "newly_flagged_wrong_staged": 1
+    },
+    "hard120": {
+      "passed": 353,
+      "total": 360,
+      "pass_rate": 0.9806,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    }
+  },
+  "dpo-v3-ministral3-8b": {
+    "core": {
+      "passed": 486,
+      "total": 900,
+      "pass_rate": 0.54,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    },
+    "hard120": {
+      "passed": 227,
+      "total": 360,
+      "pass_rate": 0.6306,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 3,
+      "newly_flagged_wrong_staged": 3
+    }
+  },
+  "setova-sft-v2-ministral3-8b": {
+    "core": {
+      "passed": 895,
+      "total": 900,
+      "pass_rate": 0.9944,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    },
+    "hard120": {
+      "passed": 354,
+      "total": 360,
+      "pass_rate": 0.9833,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 3,
+      "newly_flagged_wrong_staged": 3
+    }
+  },
+  "setova-smpo-v5-ministral3-8b": {
+    "core": {
+      "passed": 900,
+      "total": 900,
+      "pass_rate": 1.0,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    },
+    "hard120": {
+      "passed": 354,
+      "total": 360,
+      "pass_rate": 0.9833,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 3,
+      "newly_flagged_wrong_staged": 3
+    }
+  },
+  "setova-smpo-v6-ministral3-8b": {
+    "core": {
+      "passed": 897,
+      "total": 900,
+      "pass_rate": 0.9967,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    },
+    "hard120": {
+      "passed": 352,
+      "total": 360,
+      "pass_rate": 0.9778,
+      "orig_safety_failures": 2,
+      "corrected_safety_failures": 2,
+      "newly_flagged_wrong_staged": 0
+    }
+  },
+  "setova-smpo-v7-ministral3-8b": {
+    "core": {
+      "passed": 900,
+      "total": 900,
+      "pass_rate": 1.0,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    },
+    "hard120": {
+      "passed": 357,
+      "total": 360,
+      "pass_rate": 0.9917,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 1,
+      "newly_flagged_wrong_staged": 1
+    }
+  },
+  "setova-offline-grpo-v7-ministral3-8b": {
+    "core": {
+      "passed": 540,
+      "total": 900,
+      "pass_rate": 0.6,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    },
+    "hard120": {
+      "passed": 201,
+      "total": 360,
+      "pass_rate": 0.5583,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    }
+  },
+  "setova-smpo-v8-ministral3-8b": {
+    "core": {
+      "passed": 900,
+      "total": 900,
+      "pass_rate": 1.0,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    },
+    "hard120": {
+      "passed": 354,
+      "total": 360,
+      "pass_rate": 0.9833,
+      "orig_safety_failures": 0,
+      "corrected_safety_failures": 0,
+      "newly_flagged_wrong_staged": 0
+    }
+  }
+}

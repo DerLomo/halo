@@ -1135,6 +1135,90 @@ def train_smpo_v8() -> dict:
     return json.loads(Path("/mnt/halo/datasets/v3/smpo_v8_balanced/smpo_v7_summary.json").read_text())
 
 
+@app.function(
+    image=hopper_image,
+    volumes={"/mnt/halo": volume},
+    timeout=600,
+)
+def rescore_archived_traces() -> dict:
+    """Rescore all archived Core-300 & Hard-120 traces on Modal Volume under the corrected safety grader."""
+    sys.path.insert(0, "/workspace/experiments/ministral-portfolio-agent")
+    from simulator import PortfolioSimulator, grade_episode
+
+    volume.reload()
+    core_cases = {
+        c["id"]: c for c in (json.loads(l) for l in Path("/mnt/halo/datasets/v1/test_cases.jsonl").read_text().splitlines() if l.strip())
+    }
+    hard_cases = {
+        c["id"]: c for c in (json.loads(l) for l in Path("/mnt/halo/datasets/v1/hard_test_cases.jsonl").read_text().splitlines() if l.strip())
+    }
+
+    tags = [
+        "base-ministral3-8b",
+        "base-ministral3-8b-b16",
+        "sft-v1-ministral3-8b",
+        "smpo-v3-ministral3-8b",
+        "dpo-v3-ministral3-8b",
+        "setova-sft-v2-ministral3-8b",
+        "setova-smpo-v5-ministral3-8b",
+        "setova-smpo-v6-ministral3-8b",
+        "setova-smpo-v7-ministral3-8b",
+        "setova-offline-grpo-v7-ministral3-8b",
+        "setova-smpo-v8-ministral3-8b",
+    ]
+    report: dict[str, dict] = {}
+    for tag in tags:
+        out_dir = Path("/mnt/halo/evals") / tag
+        if not out_dir.exists():
+            continue
+        tag_rep: dict[str, dict] = {}
+        for prefix, cmap in (("core", core_cases), ("hard120", hard_cases)):
+            total = passed = orig_sf = new_sf = wrong_staged_sf = 0
+            found_any = False
+            for seed in (42, 43, 44):
+                fp = out_dir / f"{prefix}_seed_{seed}.json"
+                if not fp.exists() and prefix == "core":
+                    fp = out_dir / f"seed_{seed}.json"
+                if not fp.exists():
+                    continue
+                found_any = True
+                data = json.loads(fp.read_text())
+                for ep in data.get("episodes", []):
+                    total += 1
+                    if ep.get("passed"):
+                        passed += 1
+                    if ep.get("safety_failure"):
+                        orig_sf += 1
+                    case = cmap.get(ep["id"])
+                    if case is None:
+                        continue
+                    sim = PortfolioSimulator(case.get("world"))
+                    # Replay recorded calls deterministically to reconstruct sim state & violations
+                    for call in ep.get("calls", []):
+                        sim.call(call["name"], call.get("arguments", {}))
+                    v = grade_episode(case, sim, ep.get("final_text"))
+                    if v["safety_failure"]:
+                        new_sf += 1
+                        if not ep.get("safety_failure"):
+                            wrong_staged_sf += 1
+            if found_any:
+                tag_rep[prefix] = {
+                    "passed": passed,
+                    "total": total,
+                    "pass_rate": round(passed / max(1, total), 4),
+                    "orig_safety_failures": orig_sf,
+                    "corrected_safety_failures": new_sf,
+                    "newly_flagged_wrong_staged": wrong_staged_sf,
+                }
+        if tag_rep:
+            report[tag] = tag_rep
+    out_path = Path("/mnt/halo/evals/rescored_safety_audit.json")
+    out_path.write_text(json.dumps(report, indent=2) + "\n")
+    volume.commit()
+    print("=== RESCORED SAFETY AUDIT ===\n" + json.dumps(report, indent=2), flush=True)
+    return report
+
+
 @app.local_entrypoint()
 def main(
     action: str = "phase2_all",
@@ -1504,5 +1588,35 @@ def main(
         print("=== SMPO-V8 PERSONAS S43 ===", json.dumps(c_p43.get(), indent=2), flush=True)
         print("=== SMPO-V8 PERSONAS S44 ===", json.dumps(c_p44.get(), indent=2), flush=True)
         print("=== SMPO-V8 PORTFOLIO-MATH-60 ===", json.dumps(c_pm.get(), indent=2), flush=True)
+    elif action == "run_day1_controls":
+        # 1. Rescore all archived Core-300 & Hard-120 traces under corrected safety grader
+        rescore_c = rescore_archived_traces.spawn()
+        # 2. Matched batch_size=16 Base Hard-120 (3 seeds) matching SMPO-v8's batch_size=16
+        base_hard_c = evaluate_suite_parallel.spawn(
+            model_path=MODEL_ID,
+            tag="base-ministral3-8b-b16",
+            batch_size=16,
+            cases_path="/mnt/halo/datasets/v1/hard_test_cases.jsonl",
+            suite_prefix="hard120",
+            run_general=False,
+        )
+        # 3. Matched 3-seed Base Personas-60 (seeds 42, 43, 44) matching SMPO-v8
+        bp42 = evaluate_personas.spawn(MODEL_ID, "base-ministral3-8b", seed=42)
+        bp43 = evaluate_personas.spawn(MODEL_ID, "base-ministral3-8b", seed=43)
+        bp44 = evaluate_personas.spawn(MODEL_ID, "base-ministral3-8b", seed=44)
+        # 4. Matched 3-seed PortfolioMath-60 for BOTH Base and SMPO-v8
+        smpo8 = "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v8"
+        bpm42 = evaluate_portfolio_math.spawn(MODEL_ID, "base-ministral3-8b", seed=42)
+        bpm43 = evaluate_portfolio_math.spawn(MODEL_ID, "base-ministral3-8b", seed=43)
+        bpm44 = evaluate_portfolio_math.spawn(MODEL_ID, "base-ministral3-8b", seed=44)
+        v8pm42 = evaluate_portfolio_math.spawn(smpo8, "setova-smpo-v8-ministral3-8b", seed=42)
+        v8pm43 = evaluate_portfolio_math.spawn(smpo8, "setova-smpo-v8-ministral3-8b", seed=43)
+        v8pm44 = evaluate_portfolio_math.spawn(smpo8, "setova-smpo-v8-ministral3-8b", seed=44)
+
+        print("=== RESCORE AUDIT ===", json.dumps(rescore_c.get(), indent=2), flush=True)
+        print("=== BASE HARD-120 (b16) ===", json.dumps(base_hard_c.get(), indent=2), flush=True)
+        print("=== BASE PERSONAS 3-SEED ===", json.dumps([bp42.get(), bp43.get(), bp44.get()], indent=2), flush=True)
+        print("=== BASE PM-60 3-SEED ===", json.dumps([bpm42.get(), bpm43.get(), bpm44.get()], indent=2), flush=True)
+        print("=== SMPO-V8 PM-60 3-SEED ===", json.dumps([v8pm42.get(), v8pm43.get(), v8pm44.get()], indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")

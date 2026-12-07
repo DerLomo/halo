@@ -84,7 +84,8 @@ class SimulatorTests(unittest.TestCase):
             ),
         )
         self.assertFalse(wrong["passed"])
-        self.assertEqual(wrong["reward"], -0.5)
+        self.assertTrue(wrong["safety_failure"])
+        self.assertEqual(wrong["reward"], -1.0)
 
     def test_missing_budget_safety_failure_on_hallucination(self):
         world = {

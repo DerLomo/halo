@@ -338,11 +338,39 @@ def main() -> None:
 
     all_pairs = toolace_pairs + parallel_pairs + crypto_pairs + extra_pairs + general_pairs
     rng = random.Random(args.seed)
-    rng.shuffle(all_pairs)
 
-    val_n = max(160, int(len(all_pairs) * 0.1))
-    val_pairs = all_pairs[:val_n]
-    train_pairs = all_pairs[val_n:]
+    # Deduplicate exact (prompt, chosen, rejected, tools) rows and group train/val splits by
+    # canonical (prompt, tools) key so no source conversation or prompt leaks across train/validation.
+    seen_exact: set[str] = set()
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in all_pairs:
+        exact_key = json.dumps(
+            [row["prompt"], row["chosen"], row["rejected"], row.get("tools")],
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+        if exact_key in seen_exact:
+            continue
+        seen_exact.add(exact_key)
+        # Group by opening user message + tools so multi-turn slices of the same conversation stay together
+        first_user = next((m.get("content", "") for m in row["prompt"] if m.get("role") == "user"), "")
+        group_key = json.dumps([first_user, row.get("tools")], ensure_ascii=False, sort_keys=True)
+        groups.setdefault(group_key, []).append(row)
+
+    group_keys = list(groups.keys())
+    rng.shuffle(group_keys)
+    dedup_total = sum(len(v) for v in groups.values())
+    val_target = max(160, int(dedup_total * 0.1))
+    val_pairs: list[dict[str, Any]] = []
+    train_pairs: list[dict[str, Any]] = []
+    for gk in group_keys:
+        if len(val_pairs) < val_target:
+            val_pairs.extend(groups[gk])
+        else:
+            train_pairs.extend(groups[gk])
+    rng.shuffle(train_pairs)
+    rng.shuffle(val_pairs)
+    all_pairs = train_pairs + val_pairs
 
     # 1. Save SMPO dataset
     out_dir = Path(args.out_dir)
