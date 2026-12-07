@@ -30,7 +30,6 @@ from eval_blind_holdout import run_blind_eval
 from eval_personas_multiturn import run_persona_eval
 from eval_portfolio_math import run_pm_eval
 from eval_suite import load_model_and_tokenizer, resolve_model_path, run_episodes_batched, summarize_episodes
-from general_eval import run_general_eval
 
 REPO_ROOT = Path(__file__).resolve().parent
 DEFAULT_HF_DATASET = "Setova/setova-portfolio-tool-calling"
@@ -82,9 +81,9 @@ def run_single_turn_suite(
     for seed in seeds:
         set_seed(seed)
         eps = run_episodes_batched(
+            cases,
             model,
             tokenizer,
-            cases,
             batch_size=batch_size,
             temperature=temperature,
             max_new_tokens=max_new_tokens,
@@ -248,9 +247,14 @@ def main() -> None:
                 shared_model = shared_tok = None
                 gc.collect()
                 torch.cuda.empty_cache()
-            gen = run_general_eval(resolved_model)
-            (out_dir / "general_30.json").write_text(json.dumps(gen, indent=2) + "\n")
-            summary_out["suites"]["general"] = gen["summary"]
+            import subprocess, sys
+            gen_out = out_dir / "general_30.json"
+            subprocess.run(
+                [sys.executable, str(REPO_ROOT / "general_eval.py"), "--model", resolved_model, "--out", str(gen_out)],
+                check=True,
+            )
+            gen = json.loads(gen_out.read_text())
+            summary_out["suites"]["general"] = gen.get("summary", gen)
 
     summary_out["elapsed_seconds"] = round(time.time() - t0, 2)
     (out_dir / "summary.json").write_text(json.dumps(summary_out, indent=2) + "\n")

@@ -1424,6 +1424,107 @@ def train_smpo_v10() -> dict:
     return json.loads(Path("/mnt/halo/datasets/v3/smpo_v10_paired_stop/smpo_v10_summary.json").read_text())
 
 
+@app.function(
+    image=hopper_image,
+    cpu=4,
+    memory=16384,
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def publish_to_hf_modal() -> dict:
+    """Publish Setova/Setova-Ministral-3-8B (SMPO-v10 ckpt-440) and dataset publicly to HuggingFace."""
+    volume.reload()
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/publish_to_hf.py",
+            "--checkpoint-dir",
+            "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v10/checkpoint-440",
+            "--datasets-root",
+            "/mnt/halo/datasets",
+            "--confirm-publish",
+        ]
+    )
+    return {
+        "model_url": "https://huggingface.co/Setova/Setova-Ministral-3-8B",
+        "dataset_url": "https://huggingface.co/datasets/Setova/setova-portfolio-tool-calling",
+    }
+
+
+@app.function(
+    image=hopper_image,
+    gpu="H100:1",
+    timeout=2400,
+    # NO volumes and NO secrets — true unauthenticated stock-Halo judge rehearsal!
+)
+def rehearse_judge_clean_checkout() -> dict:
+    """Rehearse the exact competition run.command on 1x H100 with zero tokens, zero installs, and zero /mnt/halo mount."""
+    import os
+    import shutil
+    import subprocess
+    import time
+
+    clean_env = {
+        k: v
+        for k, v in os.environ.items()
+        if not any(tok in k.upper() for tok in ("HF_TOKEN", "HF_KEY", "HUGGINGFACE_HUB_TOKEN", "OPENAI", "MODAL", "FIRECRAWL", "MISTRAL"))
+    }
+    clean_env["HF_HOME"] = "/tmp/judge_hf_cache"
+    clean_env["HF_DATASETS_CACHE"] = "/tmp/judge_hf_cache/datasets"
+    clean_env["TMPDIR"] = "/tmp"
+    clean_env.pop("PYTHONPATH", None)
+
+    out_dir = Path("/tmp/setova-halo-eval")
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+
+    cmd = [
+        "python",
+        "experiments/ministral-portfolio-agent/run_eval.py",
+        "--model",
+        "Setova/Setova-Ministral-3-8B",
+        "--suite",
+        "core_and_hard",
+        "--seeds",
+        "42,43,44",
+        "--batch-size",
+        "16",
+        "--out",
+        "/tmp/setova-halo-eval",
+    ]
+    t0 = time.time()
+    print("+ [CLEAN JUDGE REHEARSAL]", " ".join(cmd), flush=True)
+    subprocess.run(cmd, cwd="/workspace", env=clean_env, check=True)
+    elapsed_sec = round(time.time() - t0, 2)
+    summary = json.loads((out_dir / "summary.json").read_text())
+    summary["rehearsal_wall_seconds"] = elapsed_sec
+    summary["rehearsal_wall_minutes"] = round(elapsed_sec / 60.0, 2)
+
+    # Also verify Base model works identically on the same command (1-seed smoke check within budget)
+    base_out = Path("/tmp/setova-halo-eval-base-smoke")
+    if base_out.exists():
+        shutil.rmtree(base_out)
+    base_cmd = [
+        "python",
+        "experiments/ministral-portfolio-agent/run_eval.py",
+        "--model",
+        "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+        "--suite",
+        "blind",
+        "--seeds",
+        "42",
+        "--batch-size",
+        "16",
+        "--out",
+        str(base_out),
+    ]
+    print("+ [CLEAN BASE BLIND SMOKE]", " ".join(base_cmd), flush=True)
+    subprocess.run(base_cmd, cwd="/workspace", env=clean_env, check=True)
+    summary["base_blind_smoke"] = json.loads((base_out / "summary.json").read_text())
+    return summary
+
+
 @app.local_entrypoint()
 def main(
     action: str = "phase2_all",
@@ -1897,5 +1998,10 @@ def main(
         print("=== SMPO-V10 PERSONAS 3-SEED ===", json.dumps([c_p42.get(), c_p43.get(), c_p44.get()], indent=2), flush=True)
         print("=== SMPO-V10 PM-60 3-SEED ===", json.dumps([c_pm42.get(), c_pm43.get(), c_pm44.get()], indent=2), flush=True)
         print("=== SMPO-V10 BLIND-60 3-SEED ===", json.dumps([c_bl42.get(), c_bl43.get(), c_bl44.get()], indent=2), flush=True)
+    elif action == "run_day3_release":
+        pub = publish_to_hf_modal.remote()
+        print("=== HF PUBLISH COMPLETE ===", json.dumps(pub, indent=2), flush=True)
+        reh = rehearse_judge_clean_checkout.remote()
+        print("=== CLEAN JUDGE REHEARSAL ===", json.dumps(reh, indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")

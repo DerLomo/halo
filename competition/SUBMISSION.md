@@ -35,7 +35,7 @@ Conditions: `1× H100` BF16, unconstrained native Ministral-3 tool calling, `tem
 python experiments/ministral-portfolio-agent/run_eval.py --model Setova/Setova-Ministral-3-8B --suite core_and_hard --seeds 42,43,44 --batch-size 16 --out /tmp/setova-halo-eval
 ```
 
-Swap `--model mistralai/Ministral-3-8B-Instruct-2512-BF16` to reproduce the base model under identical settings (add `--suite blind` or `--suite portfolio_math` to score those suites identically). Requires `1× H100` GPU (~8 minutes on `1× H100`), installs nothing, needs no tokens once public HF repos are published, and writes all outputs outside the repository tree (`/tmp/setova-halo-eval`).
+Swap `--model mistralai/Ministral-3-8B-Instruct-2512-BF16` to reproduce the base model under identical settings (add `--suite blind` or `--suite portfolio_math` to score those suites identically). Rehearsed on `1× H100` in stock `public.ecr.aws/whitecircle/halo:hopper-1.3.0` with zero tokens, zero extra installs, and zero mounted storage: finished in **14.6 minutes (`876.81s`, including cold 16.6 GB HF download)**, writing outputs outside the repository tree (`/tmp/setova-halo-eval`) and reproducing Core-300 `900/900` (`100.0%`, `0` sf) and Hard-120 `352/360` (`97.78%`, `5` sf) identically.
 
 ## What it builds on
 
@@ -50,7 +50,7 @@ Swap `--model mistralai/Ministral-3-8B-Instruct-2512-BF16` to reproduce the base
 - Non-custodial unsigned previews only; production systems must still validate parameters server-side and require client-side wallet signing.
 - Strict safety failures are `0/900` on Core-300, `0/180` on Personas-60, `0/180` on PortfolioMath-60, `5/360` on Hard-120 (in `insufficient_balance_graceful_refusal`), and `23/180` on BlindHoldout-60 (`15` of `23` are `staged=0` simulator-protocol refusal/`chat_choice` calls; `8` true wrong-staged previews across 180 blind episodes).
 - While `SMPO-v10` beats Base on BFCL-v3 Core (`86.7%` vs `86.43%`), BFCL-v3 Extended drops `-4.50%` (`79.75%` vs `84.25%`), yielding an All-8 combined delta of `-1.74%` (`83.77%` vs `85.51%`).
-- Public HuggingFace publishing, clean-checkout judge rehearsal, Lovable writeup, and X post are pending before `final_review: true`.
+- Lovable public writeup URL, X post URL, `trufflehog`-scanned trajectories, and public fork verification are pending before `final_review: true`.
 
 ## Acknowledgment
 
