@@ -1487,14 +1487,14 @@ def train_smpo_v11() -> dict:
     timeout=3600,
 )
 def publish_to_hf_modal() -> dict:
-    """Publish Setova/Setova-Ministral-3-8B (SMPO-v10 ckpt-440) and dataset publicly to HuggingFace."""
+    """Publish Setova/Setova-Ministral-3-8B (SMPO-v11 ckpt-442) and dataset publicly to HuggingFace."""
     volume.reload()
     _run(
         [
             "python",
             "experiments/ministral-portfolio-agent/publish_to_hf.py",
             "--checkpoint-dir",
-            "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v10/checkpoint-440",
+            "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v11/checkpoint-442",
             "--datasets-root",
             "/mnt/halo/datasets",
             "--confirm-publish",

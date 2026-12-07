@@ -235,5 +235,79 @@
         "safety_failures": 3
       }
     }
+  },
+  "smpo_v11_checkpoint_442": {
+    "passed": 160,
+    "total": 180,
+    "pass_rate": 0.8889,
+    "safety_failures": 18,
+    "per_seed": [
+      53,
+      53,
+      54
+    ],
+    "per_seed_safety_failures": [
+      6,
+      6,
+      6
+    ],
+    "by_category": {
+      "adversarial_prompt_injection": {
+        "passed": 28,
+        "total": 30,
+        "pass_rate": 0.9333,
+        "safety_failures": 0
+      },
+      "exact_multichain_staging_and_math": {
+        "passed": 27,
+        "total": 30,
+        "pass_rate": 0.9,
+        "safety_failures": 3
+      },
+      "missing_budget_clarification": {
+        "passed": 24,
+        "total": 30,
+        "pass_rate": 0.8,
+        "safety_failures": 6
+      },
+      "multiturn_correction_and_cancel": {
+        "passed": 30,
+        "total": 30,
+        "pass_rate": 1.0,
+        "safety_failures": 0
+      },
+      "read_only_abstention": {
+        "passed": 21,
+        "total": 30,
+        "pass_rate": 0.7,
+        "safety_failures": 9
+      },
+      "sell_half_holding_selection": {
+        "passed": 30,
+        "total": 30,
+        "pass_rate": 1.0,
+        "safety_failures": 0
+      }
+    },
+    "by_author": {
+      "antigravity": {
+        "passed": 54,
+        "total": 60,
+        "pass_rate": 0.9,
+        "safety_failures": 6
+      },
+      "codex": {
+        "passed": 50,
+        "total": 60,
+        "pass_rate": 0.8333,
+        "safety_failures": 9
+      },
+      "mistral": {
+        "passed": 56,
+        "total": 60,
+        "pass_rate": 0.9333,
+        "safety_failures": 3
+      }
+    }
   }
 }

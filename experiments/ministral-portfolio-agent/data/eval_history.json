@@ -1572,6 +1572,6 @@
       "notes": "ALL-TIME HIGH PORTFOLIO CHAMPION (SMPO-v11 checkpoint-442): 1,770/1,800 (98.33%) across all 5 portfolio suites with only 20 strict safety failures (15 of which are staged=0 simulator-protocol calls on BlindHoldout-60 -> only 5 true wrong-staged previews out of 1,800 episodes!). Core-300 99.56% (1 sf), Hard-120 98.89% (0 sf!!), Personas-60 98.89% (60/58/60, 1 sf), PortfolioMath-60 100.0% (180/180, 0 sf!!), untouched 3-author BlindHoldout-60 88.89% (160/180, +15.56% above Base, 100% sell_half 30/30 & 100% multiturn 30/30!), General-30 100.0%, BFCL-v3 All-8 83.83% (1,591/1,898, BFCL-Ext +1.25% over v10 to 81.0%, irrelevance 90.83% > Base, live_multiple 81.5% > Base)."
     }
   ],
-  "current_best": "setova-ministral-3-8b-smpo-v10",
+  "current_best": "setova-ministral-3-8b-smpo-v11",
   "model_name": "Setova-Ministral-3-8B"
 }

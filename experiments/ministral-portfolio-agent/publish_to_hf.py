@@ -20,7 +20,7 @@ DATASET_REPO = "Setova/setova-portfolio-tool-calling"
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--checkpoint-dir", default="/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v10/checkpoint-440")
+    parser.add_argument("--checkpoint-dir", default="/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v11/checkpoint-442")
     parser.add_argument("--datasets-root", default="/mnt/halo/datasets")
     parser.add_argument("--private", action="store_true", help="Create repos private first before final public flip.")
     parser.add_argument("--confirm-publish", action="store_true", help="Actually upload to HuggingFace Hub.")
@@ -42,6 +42,8 @@ def main() -> None:
         (Path(args.datasets_root) / "v1/hard_train_sft.jsonl", "train/hard_train_sft.jsonl"),
         (Path(args.datasets_root) / "v2/persona_train_sft.jsonl", "train/persona_train_sft.jsonl"),
         (Path(args.datasets_root) / "v3/portfolio_math_train_sft.jsonl", "train/portfolio_math_train_sft.jsonl"),
+        (Path(args.datasets_root) / "v3/smpo_v11_polish/train.jsonl", "train/smpo_v11_train.jsonl"),
+        (Path(args.datasets_root) / "v3/smpo_v11_polish/validation.jsonl", "train/smpo_v11_val.jsonl"),
         (Path(args.datasets_root) / "v3/smpo_v10_paired_stop/train.jsonl", "train/smpo_v10_train.jsonl"),
         (Path(args.datasets_root) / "v3/smpo_v10_paired_stop/validation.jsonl", "train/smpo_v10_val.jsonl"),
         (Path(args.datasets_root) / "v3/smpo_v8_balanced/train.jsonl", "train/smpo_v8_train.jsonl"),
@@ -73,7 +75,7 @@ def main() -> None:
         folder_path=args.checkpoint_dir,
         repo_id=MODEL_REPO,
         repo_type="model",
-        commit_message="Upload Setova-Ministral-3-8B (SMPO-v10 checkpoint-440) BF16 weights",
+        commit_message="Upload Setova-Ministral-3-8B (SMPO-v11 checkpoint-442) BF16 weights",
     )
     api.upload_file(
         path_or_fileobj=str(REPO_ROOT / "hf_cards" / "MODEL_CARD.md"),
