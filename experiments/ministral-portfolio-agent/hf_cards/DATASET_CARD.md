@@ -27,7 +27,8 @@ This dataset contains the Firecrawl-grounded multi-chain portfolio/trade trainin
 - `hard_train_sft.jsonl` (`2,400` rows): 8 compositional/adversarial categories (distractor numbers, clause-flipped budgets, cash-fraction staging, mid-thought cancellations, compound edits, insufficient balance, unknown assets, stealth injections).
 - `persona_train_sft.jsonl` (`3,200` rows): 8 multi-turn human personas & pure DeFi Q&A abstention (with all 8 tools declared), using a mathematically disjoint token universe from all evaluation splits.
 - `portfolio_math_train_sft.jsonl` (`2,400` rows): 6 multi-step financial arithmetic & parallel multi-tool categories (strictly disjoint tokens & baskets from held-out evaluation).
-- `smpo_v8_train.jsonl` (`2,601` pairs) & `smpo_v8_val.jsonl` (`289` pairs): Curated scenario-matched preference pairs used for Halo Stage-2 SMPO (`chosen_sft_ratio=0.95`).
+- `smpo_v10_train.jsonl` (`3,506` pairs) & `smpo_v10_val.jsonl` (`390` pairs): Final deduplicated, grouped-split Stage-2 SMPO pairs used for `Setova-Ministral-3-8B` (`SMPO-v10`, `chosen_sft_ratio=0.95`), strictly on training-universe tokens with 1-line pre-tool arithmetic scratchpads, paired post-scratchpad stopping, post-read stopping, Turn-2 cancellation immunity, post-lookup missing-budget clarification, and conceptual DeFi Q&A abstention.
+- `smpo_v8_train.jsonl` (`2,601` pairs) & `smpo_v8_val.jsonl` (`289` pairs): Archived pre-blind-holdout SMPO-v8 ablation pairs.
 
 *(Note: Full `SFT-v3` also mixed `1,317` public `Team-ACE/ToolACE` rows and `1,500` public `HuggingFaceH4/ultrachat_200k` rows, and `SMPO-v8` mixed `260` public `allenai/llama-3.1-tulu-3-8b-preference-mixture` pairs — all fetched directly from their canonical public HuggingFace repositories.)*
 
@@ -36,7 +37,7 @@ This dataset contains the Firecrawl-grounded multi-chain portfolio/trade trainin
 - `hard_120.jsonl` (`120` scenarios): Independently `gpt-4.1`-authored adversarial & compositional OOD scenarios across 8 categories (`0` overlap with training).
 - `personas_60.jsonl` (`60` episodes, 3 conversational user turns each): 6 messy real-world human personas across unseen tokens.
 - `portfolio_math_60.jsonl` (`60` episodes): 6 multi-step financial math & 3-way parallel read categories across unseen tokens/sets.
-- `blind_holdout.jsonl`: Fresh independently authored Day-2 blind evaluation suite.
+- `blind_holdout.jsonl` (`60` episodes across 6 categories): Fresh independently authored 3-voice blind evaluation suite (`20` `mistral-large-latest` + `20` Codex `gpt-6.2-astra` + `20` blind Antigravity subagent; `23` strictly unseen tokens, `4` unseen baskets, `0` exact overlaps across all `63,988` Modal dataset rows).
 
 ### Grounding Metadata (`grounding/`)
 - `grounding_catalog.json`: Firecrawl-scraped documentation catalog across 14 public multi-chain DeFi, DEX, and wallet documentation pages (`394,599` source characters across Base, Arbitrum, Optimism, Polygon, Solana, Ethereum, Uniswap, Jupiter, Aave, and Aerodrome).

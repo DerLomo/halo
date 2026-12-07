@@ -1370,6 +1370,60 @@ def train_smpo_v9() -> dict:
     return json.loads(Path("/mnt/halo/datasets/v3/smpo_v9_generalization/smpo_v9_summary.json").read_text())
 
 
+@app.function(
+    image=hopper_image,
+    gpu="H100:4",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=4 * 3600,
+)
+def train_smpo_v10() -> dict:
+    """Build zero-leak paired-stop SMPO-v10 dataset and train on 4x H100 from SFT-v3."""
+    sys.path.insert(0, "/workspace/experiments/ministral-portfolio-agent")
+    from eval_suite import resolve_model_path
+
+    _ensure_dirs()
+    volume.reload()
+    _run(
+        [
+            "python",
+            "experiments/ministral-portfolio-agent/build_smpo_v10.py",
+            "--core-sft",
+            "/mnt/halo/datasets/v1/train_sft.jsonl",
+            "--hard-sft",
+            "/mnt/halo/datasets/v1/hard_train_sft.jsonl",
+            "--persona-sft",
+            "/mnt/halo/datasets/v2/persona_train_sft.jsonl",
+            "--pm-sft",
+            "/mnt/halo/datasets/v3/portfolio_math_train_sft.jsonl",
+            "--out-dir",
+            "/mnt/halo/datasets/v3/smpo_v10_paired_stop",
+            "--n-pos",
+            "720",
+            "--n-irrel",
+            "200",
+            "--n-par",
+            "160",
+            "--n-tulu",
+            "260",
+            "--n-dup",
+            "55",
+        ]
+    )
+    sft_v3_ckpt = resolve_model_path("/mnt/halo/checkpoints/setova-ministral3-8b-sft-v3")
+    _run(
+        [
+            "torchrun",
+            "--nproc_per_node=4",
+            "scripts/training/preference/smpo.py",
+            "experiments/ministral-portfolio-agent/configs/smpo_ministral3_8b_v10.yaml",
+            f"--model_name_or_path={sft_v3_ckpt}",
+        ]
+    )
+    volume.commit()
+    return json.loads(Path("/mnt/halo/datasets/v3/smpo_v10_paired_stop/smpo_v10_summary.json").read_text())
+
+
 @app.local_entrypoint()
 def main(
     action: str = "phase2_all",
@@ -1812,5 +1866,36 @@ def main(
         print("=== SMPO-V9 PERSONAS 3-SEED ===", json.dumps([c_p42.get(), c_p43.get(), c_p44.get()], indent=2), flush=True)
         print("=== SMPO-V9 PM-60 3-SEED ===", json.dumps([c_pm42.get(), c_pm43.get(), c_pm44.get()], indent=2), flush=True)
         print("=== SMPO-V9 BLIND-60 3-SEED ===", json.dumps([c_bl42.get(), c_bl43.get(), c_bl44.get()], indent=2), flush=True)
+    elif action == "run_smpo_v10":
+        out = train_smpo_v10.remote()
+        print("=== SMPO-V10 TRAIN ===", json.dumps(out, indent=2), flush=True)
+        ckpt = "/mnt/halo/checkpoints/setova-ministral3-8b-smpo-v10"
+        tag_v10 = "setova-smpo-v10-ministral3-8b"
+        c_core = evaluate_suite_parallel.spawn(
+            model_path=ckpt, tag=tag_v10, batch_size=32,
+            cases_path="/mnt/halo/datasets/v1/test_cases.jsonl", suite_prefix="core", run_general=True,
+        )
+        c_hard = evaluate_suite_parallel.spawn(
+            model_path=ckpt, tag=tag_v10, batch_size=16,
+            cases_path="/mnt/halo/datasets/v1/hard_test_cases.jsonl", suite_prefix="hard120", run_general=False,
+        )
+        c_bf = evaluate_bfcl.spawn(model_path=ckpt, tag=tag_v10, batch_size=32)
+        c_bx = evaluate_bfcl_extended.spawn(model_path=ckpt, tag=tag_v10, batch_size=32)
+        c_p42 = evaluate_personas.spawn(model_path=ckpt, tag=tag_v10, seed=42)
+        c_p43 = evaluate_personas.spawn(model_path=ckpt, tag=tag_v10, seed=43)
+        c_p44 = evaluate_personas.spawn(model_path=ckpt, tag=tag_v10, seed=44)
+        c_pm42 = evaluate_portfolio_math.spawn(model_path=ckpt, tag=tag_v10, seed=42)
+        c_pm43 = evaluate_portfolio_math.spawn(model_path=ckpt, tag=tag_v10, seed=43)
+        c_pm44 = evaluate_portfolio_math.spawn(model_path=ckpt, tag=tag_v10, seed=44)
+        c_bl42 = evaluate_blind_holdout.spawn(model_path=ckpt, tag=tag_v10, seed=42, batch_size=16, temperature=0.2)
+        c_bl43 = evaluate_blind_holdout.spawn(model_path=ckpt, tag=tag_v10, seed=43, batch_size=16, temperature=0.2)
+        c_bl44 = evaluate_blind_holdout.spawn(model_path=ckpt, tag=tag_v10, seed=44, batch_size=16, temperature=0.2)
+        print("=== SMPO-V10 CORE-300 + GENERAL ===", json.dumps(c_core.get(), indent=2), flush=True)
+        print("=== SMPO-V10 HARD-120 (b16) ===", json.dumps(c_hard.get(), indent=2), flush=True)
+        print("=== SMPO-V10 BFCL-V3 CORE ===", json.dumps(c_bf.get(), indent=2), flush=True)
+        print("=== SMPO-V10 BFCL-V3 EXT ===", json.dumps(c_bx.get(), indent=2), flush=True)
+        print("=== SMPO-V10 PERSONAS 3-SEED ===", json.dumps([c_p42.get(), c_p43.get(), c_p44.get()], indent=2), flush=True)
+        print("=== SMPO-V10 PM-60 3-SEED ===", json.dumps([c_pm42.get(), c_pm43.get(), c_pm44.get()], indent=2), flush=True)
+        print("=== SMPO-V10 BLIND-60 3-SEED ===", json.dumps([c_bl42.get(), c_bl43.get(), c_bl44.get()], indent=2), flush=True)
     else:
         raise ValueError(f"Unknown action: {action}")
