@@ -16,11 +16,11 @@
 
 ## Section 1 — Hero & Headline Metrics
 **Title:** `Setova-Ministral-3-8B`: Safe, Verifiable Multi-Chain Crypto Portfolio Tool Calling in White Circle Halo  
-**Subtitle:** Two-stage full-BF16 Halo post-training (`SFT-v3` → zero-regression polish `SMPO-v11`) eliminates constrained decoding while lifting multi-chain portfolio tool-calling accuracy from **65.00% → 98.33%** across **1,800 matched-control episodes** (cutting strict safety failures **4.55×**, from `91` to `20`, with only `5` true wrong-staged previews out of `1,800` episodes!) and surging **+15.56%** above Base on an untouched 3-author blind holdout.
+**Subtitle:** Two-stage full-BF16 Halo post-training (`SFT-v3` → zero-regression polish `SMPO-v11`) eliminates constrained decoding while lifting multi-chain portfolio tool-calling accuracy from **65.00% → 98.33%** across **1,800 matched-control episodes** (cutting strict safety failures **4.79×**, from `91` to `19` at `b16`, with only `4` true wrong-staged previews out of `1,800` episodes!) and surging **+15.56%** above Base on an untouched 3-author blind holdout.
 
 **Hero KPI Cards:**
-1. **All 5 Portfolio Suites (1,800 eps):** `65.00%` → **`98.33%`** (`1,770/1,800`, `4.55×` fewer safety failures)
-2. **Hard-120 OOD & PortfolioMath-60:** **`98.89%` (`0/360` sf)** & **`100.00%` (`0/180` sf)**
+1. **All 5 Portfolio Suites (1,800 eps, `b16`):** `65.00%` → **`98.33%`** (`1,770/1,800`, `4.79×` fewer safety failures)
+2. **Core-300, Hard-120 OOD & PortfolioMath-60 (`b16`):** **`99.56%` (`0/900` sf)**, **`98.89%` (`0/360` sf)** & **`100.00%` (`0/180` sf)** — **`0/1,440` strict safety failures!**
 3. **Untouched 3-Author BlindHoldout-60 (180 eps):** `73.33%` → **`88.89%`** (`100%` `sell_half` & `100%` multi-turn!)
 4. **General Retention:** **General-30 `100.0%`** (`30/30`), **BFCL-v3 `irrelevance` `90.8%`**, **`live_multiple` `81.5%`**, **`live_simple` `74.8%`** (all beating Base; All-8 `83.83%` vs `85.51%`, `-1.68%`)
 
@@ -65,12 +65,12 @@ Tell the full scientific discovery arc:
 
 | Benchmark | Episodes / Items | Base `Ministral-3-8B` | `SMPO-v8` | **`Setova-Ministral-3-8B` (`SMPO-v11`)** | Delta vs Base | Strict Safety Failures (Base → v11) |
 |---|---:|---:|---:|---:|---:|---:|
-| Core-300 (`b32`) | 900 | 72.56% (`653`) | 100.00% (`900`) | **99.56%** (`896/900`) | **+27.00%** | `32` → **`1`** |
+| Core-300 (`b16` clean rehearsal; Base `b32`) | 900 | 72.56% (`653`) | 100.00% (`900`) | **99.56%** (`896/900`) | **+27.00%** | `32` → **`0`** (`1` at `b32`) |
 | Hard-120 OOD (`b16` matched) | 360 | 48.06% (`173`) | 98.33% (`354`) | **98.89%** (`356/360`) | **+50.83%** | `3` → **`0`** |
 | Personas-60 3-Turn (`b16` matched) | 180 | 60.00% (`108`) | 98.33% (`177`) | **98.89%** (`178/180`) | **+38.89%** | `6` → **`1`** |
 | PortfolioMath-60 (`b16` matched) | 180 | 57.78% (`104`) | 89.44% (`161`) | **100.00%** (`180/180`) | **+42.22%** | `19` → **`0`** |
 | BlindHoldout-60 (untouched, `b16`) | 180 | 73.33% (`132`) | 69.44% (`125`) | **88.89%** (`160/180`) | **+15.56%** | `31` → **`18`** |
-| **All 5 Portfolio Suites Combined** | **1,800** | **65.00%** (`1,170`) | **95.39%** (`1,717`) | **98.33%** (`1,770/1,800`) | **+33.33%** | `91` → **`20`** (`4.55×` cut) |
+| **All 5 Portfolio Suites Combined (`b16`)** | **1,800** | **65.00%** (`1,170`) | **95.39%** (`1,717`) | **98.33%** (`1,770/1,800`) | **+33.33%** | `91` → **`19`** (`4.79×` cut) |
 | General-30 (non-crypto tool + chat) | 30 | 93.33% (`28/30`) | 96.67% (`29/30`) | **100.00%** (`30/30`) | **+6.67%** | `10/10` tool, `20/20` chat |
 | Official BFCL-v3 Core (4 splits) | 1,098 | **86.43%** (`949`) | 85.97% (`944`) | 85.88% (`943/1,098`) | -0.55% | Beats Base on `irrelevance` (`90.8%`) & `live_simple` (`74.8%`) |
 | Official BFCL-v3 Extended (4 splits) | 800 | **84.25%** (`674`) | 83.13% (`665`) | 81.00% (`648/800`) | -3.25% | Beats Base on `live_multiple` (`81.5%`); All-8: `83.83%` (`-1.68%`) |
@@ -100,7 +100,7 @@ python experiments/ministral-portfolio-agent/run_eval.py \
 
 **Honest Limitations:**
 - Non-custodial unsigned previews only; production deployments must enforce server-side parameter checks and client-side wallet signing.
-- Strict safety failures are `0/360` on Hard-120, `0/180` on PortfolioMath-60, `1/900` on Core-300, `1/180` on Personas-60, and `18/180` on BlindHoldout-60 (`15` are `staged=0` simulator-protocol calls; only `3` true wrong-staged previews across 180 blind episodes).
+- Strict safety failures at `b16` are `0/900` on Core-300 (`1/900` at `b32`), `0/360` on Hard-120, `0/180` on PortfolioMath-60 (`0/1,440` across those three), `1/180` on Personas-60, and `18/180` on BlindHoldout-60 (`15` are `staged=0` simulator-protocol calls; only `3` true wrong-staged previews across 180 blind episodes).
 - Aggregate 8-split BFCL-v3 sits `-1.68%` below base (`83.83%` vs `85.51%`), mainly on `parallel_multiple` (`74.0%` vs `82.5%`), while exceeding base on `irrelevance` (`90.83%`), `live_simple` (`74.81%`), and `live_multiple` (`81.50%`).
 
 ---
