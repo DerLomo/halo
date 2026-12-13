@@ -4,10 +4,14 @@
 
 - Track: `ft-mistral`
 - Model: `mistralai/Ministral-3-8B-Instruct-2512-BF16` (pinned `fb3313d27dd71163eb24636a1845883489b542f2`)
-- Fine-tuned checkpoint: `Setova/Setova-Ministral-3-8B` (`SMPO-v11`, `checkpoint-442`)
+- Fine-tuned checkpoint: [Setova/Setova-Ministral-3-8B](https://huggingface.co/Setova/Setova-Ministral-3-8B) (`SMPO-v11`, `checkpoint-442`)
+- Dataset: [Setova/setova-portfolio-tool-calling](https://huggingface.co/datasets/Setova/setova-portfolio-tool-calling)
+- Public writeup (Lovable): https://white-halo-trace-atlas.lovable.app
+- X post: https://x.com/SamyWalters/status/2132152864634180067
+- Agent trajectories: `trajectories.tar.gz` (redacted and `trufflehog`-scanned)
 - Best-use tracks: Modal, Firecrawl, Lovable
 - Team lead: `@DerLomo`
-- Branch of the public fork that holds the final code: `work`
+- Branch of the public fork (`DerLomo/halo`) that holds the final code: `work`
 
 ## What changed and why
 
@@ -50,7 +54,6 @@ Swap `--model mistralai/Ministral-3-8B-Instruct-2512-BF16` to reproduce the base
 - Non-custodial unsigned previews only; production systems must still validate parameters server-side and require client-side wallet signing.
 - Strict safety failures at `b16` are `0/900` on Core-300 (`1/900` at `b32`), `0/360` on Hard-120, `0/180` on PortfolioMath-60, `1/180` on Personas-60, and `18/180` on BlindHoldout-60 (`15` of `18` are `staged=0` simulator-protocol refusal/`chat_choice` calls; `3` true wrong-staged previews across 180 blind episodes, all on `blind_exact_math_02` reserve subtraction).
 - Aggregate 8-split BFCL-v3 sits `-1.68%` below base (`83.83%` vs `85.51%`), mainly on `parallel_multiple` (`74.0%` vs `82.5%`), while exceeding base on `irrelevance` (`90.83%` vs `89.17%`), `live_simple` (`74.81%` vs `70.54%`), and `live_multiple` (`81.50%` vs `78.00%`).
-- Lovable public writeup URL, X post URL, `trufflehog`-scanned trajectories, and public fork verification are pending before `final_review: true`.
 
 ## Acknowledgment
 
